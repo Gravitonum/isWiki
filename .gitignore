@@ -1,0 +1,26 @@
+# MkDocs
+/site/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+
+# Установщик Python, если остался в tools/
+tools/python-installer.exe
+
+# Служебные скрипты проверки (не часть вики)
+tools/checklinks.py
+tools/checklinks2.py
+tools/findrefs.py
+tools/dumpsrc.py
+tools/testenc.py
+
+# Редакторы
+.vscode/
+.idea/
+*.swp
+
+# Windows
+Thumbs.db
+Desktop.ini

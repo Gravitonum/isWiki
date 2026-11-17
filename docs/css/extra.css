@@ -1,0 +1,50 @@
+/* ── Мир наизнанку — тема поверх Material ───────────────────────────── */
+
+:root {
+  --md-primary-fg-color: #b45309;
+  --md-accent-fg-color: #4f46e5;
+  --md-typeset-a-color: #4f46e5;
+}
+
+.md-typeset h1 { letter-spacing: -0.02em; }
+
+/* карточки на главной */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 1.2rem 0 2rem;
+}
+.card {
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: .5rem;
+  padding: 1rem 1.1rem;
+  background: var(--md-default-bg-color);
+}
+.card h3 { margin-top: 0; font-size: 1rem; }
+.card p { margin: 0; font-size: .85rem; color: var(--md-default-fg-color--light); }
+
+/* бейджи в шапке статьи */
+.badge {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  vertical-align: middle;
+}
+.badge-ru { background: #dcfce7; color: #166534; }
+.badge-sredne { background: #fef3c7; color: #92400e; }
+.badge-problem { background: #fee2e2; color: #991b1b; }
+
+/* таблица характеристик — узкая */
+.md-typeset table { font-size: .8rem; }
+
+/* блок «чего не хватает» */
+.blockers { border-left: 3px solid #dc2626; padding-left: .9rem; }
+
+/* тэги */
+.md-tag {
+  font-weight: 500;
+}

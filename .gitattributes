@@ -1,0 +1,14 @@
+# Нормализуем переводы строк: в репозитории всегда LF.
+# Это убирает предупреждения "LF will be replaced by CRLF" и
+# предотвращает ложные диффы при работе с разных ОС.
+* text=auto eol=lf
+
+# Бинарные файлы не трогаем
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary

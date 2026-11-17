@@ -1,0 +1,134 @@
+site_name: Мир наизнанку
+site_description: >-
+  Энциклопедия технологий для попаданцев и прогрессоров. Как сделать удочку, печь, сталь или мельницу
+  в средневековье — и почему обычно не получается.
+site_url: https://example.github.io/isWiki/
+repo_url: https://github.com/example/isWiki
+repo_name: isWiki
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  language: ru
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep orange
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Тёмная тема
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep orange
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Светлая тема
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.indexes
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.action.edit
+    - toc.follow
+    - header.autohide
+  icon:
+    repo: fontawesome/brands/github
+
+plugins:
+  - search:
+      lang: ru
+  - tags
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      title: Содержание
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+extra_css:
+  - css/extra.css
+
+extra_javascript:
+  - js/extra.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/example/isWiki
+  generator: false
+
+nav:
+  - Главная: index.md
+  - Технологии:
+      - Обзор: технологии/index.md
+      - Технологическое древо: технологии/древо.md
+      - Металлы и сплавы:
+          - Обзор: технологии/металлы/index.md
+          - Железо и сталь: технологии/металлы/железо-и-сталь.md
+          - Медь и бронза: технологии/металлы/медь-и-бронза.md
+      - Строительство:
+          - Обзор: технологии/строительство/index.md
+          - Печи: технологии/строительство/печи.md
+          - Дом: технологии/строительство/дом.md
+      - Деревообработка:
+          - Обзор: технологии/дерево/index.md
+          - Мельницы: технологии/дерево/мельницы.md
+          - Станки: технологии/дерево/станки.md
+      - Рыболовство:
+          - Обзор: технологии/рыболовство/index.md
+          - Удочки, морды, сети: технологии/рыболовство/снасти.md
+      - Энергия и механика:
+          - Обзор: технологии/энергия/index.md
+          - Вода и ветер: технологии/энергия/вода-и-ветер.md
+      - Химия и краски:
+          - Обзор: технологии/химия/index.md
+          - Краски: технологии/химия/краски.md
+  - Проблемы:
+      - Обзор: проблемы/index.md
+      - Критические узкие места: проблемы/критические-узкие-места.md
+      - Нет огнеупоров: проблемы/не-огнеупоров.md
+      - Нет подшипников: проблемы/не-подшипников.md
+      - Нет ртути: проблемы/не-ртути.md
+      - Нет олова: проблемы/не-олова.md
+      - Нет селитры: проблемы/не-селитры.md
+      - Нет термометра: проблемы/не-термометра.md
+      - Нет извести: проблемы/не-извести.md
+      - Нет каолина: проблемы/не-каолина.md
+  - Мир:
+      - Обзор мира: мир/index.md
+      - Уровень технологий: мир/уровень-технологий.md
+      - Ресурсы: мир/ресурсы.md
+  - Справка:
+      - Обзор: справка/index.md
+      - Шаблон статьи: справка/шаблон-статьи.md
+      - Как писать: справка/как-писать.md
+      - Красные темы: справка/красные-темы.md
+      - Сокращения: справка/сокращения.md
+      - Литература: справка/литература.md
+      - Журнал изменений: справка/журнал-изменений.md
