@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>isWiki — модерация</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1e222b;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #8b93a7;
+      --accent: #ff6b2c;
+      --accent-hover: #ff8a55;
+      --error: #ff5470;
+      --ok: #3ddc84;
+      --warn: #ffb020;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+    }
+    header {
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 16px;
+      background: var(--panel); position: sticky; top: 0; z-index: 10;
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    header .user { margin-left: auto; color: var(--muted); font-size: 13px; }
+    header .user a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+    .tab {
+      padding: 7px 14px; cursor: pointer; border: 1px solid var(--border);
+      border-radius: 8px; background: transparent; color: var(--muted);
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .tab .count { margin-left: 6px; opacity: .75; font-size: 12px; }
+    .row {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .row .meta { flex: 1; min-width: 0; }
+    .row .page { font-weight: 600; margin-bottom: 2px; }
+    .row .sub { color: var(--muted); font-size: 13px; }
+    .row .sub .author { color: var(--accent); }
+    .row .sub .time { color: var(--muted); }
+    .row .stats { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .row .stats .add { color: var(--ok); }
+    .row .stats .del { color: var(--error); }
+    .actions { display: flex; gap: 6px; }
+    .btn {
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); cursor: pointer;
+      font-size: 13px; text-decoration: none; display: inline-block;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.approve { background: var(--ok); border-color: var(--ok); color: #08130a; }
+    .btn.reject { background: var(--error); border-color: var(--error); color: #fff; }
+    .btn.diff { background: transparent; }
+    .empty { padding: 48px; text-align: center; color: var(--muted); }
+    .msg {
+      padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;
+    }
+    .msg.ok { background: rgba(61,220,132,.12); color: var(--ok); border: 1px solid rgba(61,220,132,.3); }
+    .msg.err { background: rgba(255,84,112,.12); color: var(--error); border: 1px solid rgba(255,84,112,.3); }
+    /* drawer */
+    .drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; width: 640px;
+      max-width: 100%; background: var(--panel); border-left: 1px solid var(--border);
+      transform: translateX(100%); transition: transform .2s; z-index: 20;
+      display: flex; flex-direction: column;
+    }
+    .drawer.open { transform: translateX(0); }
+    .drawer header { padding: 14px 18px; }
+    .drawer .body { flex: 1; overflow: auto; padding: 18px; }
+    .drawer pre {
+      background: var(--bg); padding: 14px; border-radius: 8px; overflow: auto;
+      font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+      border: 1px solid var(--border); margin: 12px 0;
+    }
+    .drawer .diff-add { color: var(--ok); }
+    .drawer .diff-del { color: var(--error); }
+    .drawer .diff-hdr { color: var(--muted); }
+    .drawer textarea {
+      width: 100%; min-height: 70px; padding: 10px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px; color: var(--text);
+      resize: vertical; font-family: inherit;
+    }
+    .drawer .actions-bottom { display: flex; gap: 8px; margin-top: 12px; }
+    .spinner {
+      display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: middle; margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🛡 Модерация</h1>
+    <div class="user" id="userBox">
+      <span id="userName"></span>
+      <a href="/">на сайт</a>
+      <a href="#" id="logout">выйти</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="tabs">
+      <button class="tab active" data-status="pending">В очереди <span class="count" id="cntPending"></span></button>
+      <button class="tab" data-status="approved">Одобрено <span class="count" id="cntApproved"></span></button>
+      <button class="tab" data-status="rejected">Отклонено <span class="count" id="cntRejected"></span></button>
+      <button class="tab" data-status="merging">Публикуется <span class="count" id="cntMerging"></span></button>
+    </div>
+
+    <div id="msg" class="msg" style="display:none"></div>
+    <div id="list"></div>
+    <div id="empty" class="empty" style="display:none">Очередь пуста</div>
+  </div>
+
+  <!-- Drawer -->
+  <div class="drawer" id="drawer">
+    <header>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div id="drawerTitle" style="font-weight:600"></div>
+          <div id="drawerSub" style="color:var(--muted);font-size:13px;margin-top:2px"></div>
+        </div>
+        <button class="btn" id="drawerClose">✕</button>
+      </div>
+    </header>
+    <div class="body">
+      <div id="drawerDiff"></div>
+      <label style="display:block;margin:14px 0 6px;color:var(--muted);font-size:13px">
+        Комментарий модератора (обязателен при отклонении)
+      </label>
+      <textarea id="drawerComment" placeholder="Причина отклонения или комментарий…"></textarea>
+      <div class="actions-bottom">
+        <button class="btn approve" id="btnApprove">Одобрить и опубликовать</button>
+        <button class="btn reject" id="btnReject">Отклонить</button>
+        <button class="btn" id="btnBan">Отклонить и забанить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api/v1';
+    const $ = (id) => document.getElementById(id);
+    const state = { status: 'pending', edit: null };
+
+    const csrf = () => {
+      const m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+      return m ? decodeURIComponent(m[1]) : '';
+    };
+    const headers = () => ({ 'Content-Type': 'application/json', 'X-CSRF-Token': csrf() });
+
+    const showMsg = (kind, text, ms = 4000) => {
+      const el = $('msg');
+      el.className = 'msg ' + kind;
+      el.textContent = text;
+      el.style.display = 'block';
+      if (ms) setTimeout(() => { el.style.display = 'none'; }, ms);
+    };
+
+    function fmtTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit',
+        hour: '2-digit', minute: '2-digit' });
+    }
+
+    function fmtDiff(s) {
+      // подсветка diff
+      return s.split('\n').map(line => {
+        if (line.startsWith('@@')) return `<span class="diff-hdr">${esc(line)}</span>`;
+        if (line.startsWith('+++') || line.startsWith('---')) return `<span class="diff-hdr">${esc(line)}</span>`;
+        if (line.startsWith('+')) return `<span class="diff-add">${esc(line)}</span>`;
+        if (line.startsWith('-')) return `<span class="diff-del">${esc(line)}</span>`;
+        return esc(line);
+      }).join('\n');
+    }
+    const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    async function checkSession() {
+      try {
+        const r = await fetch(API + '/auth/me', { credentials: 'include' });
+        if (r.ok) {
+          const u = await r.json();
+          const isMod = u.roles.includes('moderator') || u.roles.includes('admin');
+          if (!isMod) {
+            $('userBox').innerHTML = `<span>${esc(u.nickname)}</span> · нет прав модератора`;
+            showMsg('err', 'Недостаточно прав. Войдите как модератор.', 0);
+            setTimeout(() => location.href = '/ui/auth.html', 1500);
+            return;
+          }
+          $('userName').textContent = `Вы: ${u.nickname}`;
+          return u;
+        }
+      } catch {}
+      location.href = '/ui/auth.html';
+    }
+
+    async function loadCounts() {
+      try {
+        const r = await fetch(API + '/moderation/queue/count', { credentials: 'include' });
+        if (!r.ok) return;
+        const c = await r.json();
+        $('cntPending').textContent = c.pending || 0;
+        $('cntApproved').textContent = c.approved || 0;
+        $('cntRejected').textContent = c.rejected || 0;
+        $('cntMerging').textContent = c.merging || 0;
+      } catch {}
+    }
+
+    async function loadQueue() {
+      const list = $('list');
+      list.innerHTML = '<div class="empty">Загрузка…</div>';
+      try {
+        const r = await fetch(
+          `${API}/moderation/queue?status=${state.status}&page_size=100`,
+          { credentials: 'include' }
+        );
+        if (!r.ok) { list.innerHTML = ''; showMsg('err', 'Ошибка загрузки'); return; }
+        const data = await r.json();
+        if (!data.items.length) {
+          list.innerHTML = '';
+          $('empty').style.display = 'block';
+          $('empty').textContent = state.status === 'pending'
+            ? 'Очередь пуста — все правки обработаны'
+            : 'Нет правок в этом статусе';
+          return;
+        }
+        $('empty').style.display = 'none';
+        list.innerHTML = data.items.map(item => `
+          <div class="row" data-id="${item.id}">
+            <div class="meta">
+              <div class="page">${esc(item.page_title || item.page_slug)}</div>
+              <div class="sub">
+                <span class="author">${esc(item.author_nickname)}</span>
+                · <span class="time">${fmtTime(item.created_at)}</span>
+              </div>
+            </div>
+            <div class="stats">
+              <span class="add">+${item.added_lines || 0}</span>
+              <span class="del">-${item.removed_lines || 0}</span>
+            </div>
+            <div class="actions">
+              <button class="btn diff" data-act="diff" data-id="${item.id}">Diff</button>
+              ${state.status === 'pending' || state.status === 'merging'
+                ? `<button class="btn approve" data-act="approve" data-id="${item.id}">✓</button>
+                   <button class="btn reject" data-act="reject" data-id="${item.id}">✕</button>`
+                : ''}
+            </div>
+          </div>
+        `).join('');
+        // listeners
+        list.querySelectorAll('.btn').forEach(b => {
+          b.addEventListener('click', () => openDrawer(b.dataset.id, b.dataset.act));
+        });
+      } catch (err) {
+        list.innerHTML = '';
+        showMsg('err', 'Сеть: ' + err.message);
+      }
+    }
+
+    async function openDrawer(id, act = 'diff') {
+      state.edit = { id, act };
+      $('drawer').classList.add('open');
+      $('drawerTitle').textContent = 'Правка #' + id;
+      $('drawerSub').textContent = act === 'diff' ? 'загрузка diff…' : 'действие: ' + act;
+      $('drawerDiff').innerHTML = '<div class="empty">Загрузка…</div>';
+      $('drawerComment').value = '';
+      try {
+        const r = await fetch(`${API}/edits/${id}/diff`, { credentials: 'include' });
+        if (r.ok) {
+          const d = await r.json();
+          $('drawerDiff').innerHTML = d.diff
+            ? `<pre>${fmtDiff(d.diff)}</pre>`
+            : '<div class="empty">Нет изменений (пустой diff)</div>';
+        } else {
+          $('drawerDiff').innerHTML = '<div class="empty" style="color:var(--error)">Не удалось загрузить diff</div>';
+        }
+        // подгружаем инфо о правке
+        const r2 = await fetch(`${API}/edits/${id}`, { credentials: 'include' });
+        if (r2.ok) {
+          const e = await r2.json();
+          $('drawerSub').textContent = `${e.page_slug} · ${e.author_nickname} · ${fmtTime(e.created_at)}`;
+          if (e.comment) $('drawerComment').value = e.comment;
+        }
+      } catch (err) {
+        $('drawerDiff').innerHTML = `<div class="empty" style="color:var(--error)">${esc(err.message)}</div>`;
+      }
+    }
+
+    function closeDrawer() { $('drawer').classList.remove('open'); state.edit = null; }
+    $('drawerClose').addEventListener('click', closeDrawer);
+    $('drawer').addEventListener('click', (e) => { if (e.target === $('drawer')) closeDrawer(); });
+
+    async function doApprove() {
+      if (!state.edit) return;
+      const id = state.edit.id;
+      const comment = $('drawerComment').value.trim() || null;
+      const btn = $('btnApprove');
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span>публикуется…';
+      try {
+        const r = await fetch(`${API}/moderation/edits/${id}/approve`, {
+          method: 'POST', credentials: 'include', headers: headers(),
+          body: JSON.stringify({ comment }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          showMsg('ok', `Правка #${id} отправлена в публикацию`);
+          closeDrawer();
+          setTimeout(() => { loadQueue(); loadCounts(); }, 1500);
+        } else {
+          showMsg('err', d.detail || 'Ошибка approve');
+          btn.disabled = false; btn.textContent = orig;
+        }
+      } catch (err) {
+        showMsg('err', 'Сеть: ' + err.message);
+        btn.disabled = false; btn.textContent = orig;
+      }
+    }
+
+    async function doReject(ban = false) {
+      if (!state.edit) return;
+      const id = state.edit.id;
+      const comment = $('drawerComment').value.trim();
+      if (!comment) { showMsg('err', 'Укажите причину отклонения'); return; }
+      const url = ban
+        ? `${API}/moderation/edits/${id}/reject-and-ban`
+        : `${API}/moderation/edits/${id}/reject`;
+      const body = ban
+        ? { comment }
+        : { comment };
+      try {
+        const r = await fetch(url, {
+          method: 'POST', credentials: 'include', headers: headers(),
+          body: JSON.stringify(body),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          showMsg('ok', `Правка #${id} отклонена${ban ? ', автор забанен' : ''}`);
+          closeDrawer();
+          setTimeout(() => { loadQueue(); loadCounts(); }, 800);
+        } else {
+          showMsg('err', d.detail || 'Ошибка reject');
+        }
+      } catch (err) {
+        showMsg('err', 'Сеть: ' + err.message);
+      }
+    }
+
+    $('btnApprove').addEventListener('click', doApprove);
+    $('btnReject').addEventListener('click', () => doReject(false));
+    $('btnBan').addEventListener('click', () => doReject(true));
+
+    // tabs
+    document.querySelectorAll('.tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        state.status = t.dataset.status;
+        loadQueue();
+      });
+    });
+
+    // logout
+    $('logout').addEventListener('click', async (e) => {
+      e.preventDefault();
+      await fetch(API + '/auth/logout', { method: 'POST', credentials: 'include' });
+      location.href = '/ui/auth.html';
+    });
+
+    // init
+    checkSession().then(() => { loadCounts(); loadQueue(); });
+    // автообновление очереди каждые 10 с
+    setInterval(() => { loadCounts(); if (!$('drawer').classList.contains('open')) loadQueue(); }, 10000);
+  </script>
+</body>
+</html>

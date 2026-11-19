@@ -1,0 +1,142 @@
+# deploy/docker-compose.dev.yml — dev-стенд для локальной разработки на Windows
+#
+# Запуск:
+#   cp deploy/.env.dev deploy/.env   (один раз)
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up --build
+#
+# Особенности dev-стенда:
+#   - репозиторий монтируется с хоста (bind-mount) → правки в docs/ сразу видны
+#   - код services/ монтируется в контейнер → uvicorn --reload
+#   - Caddy слушает на localhost:8080/8443 (без реального домена и TLS)
+#   - hot-reload: меняешь .py → uvicorn перезапускается сам
+#   - БД с dev-кредами, volume pgdata_dev
+
+services:
+
+  # ─── Caddy (dev): reverse proxy + раздача статики ───
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "8443:8443"
+    environment:
+      - DOMAIN=${DOMAIN}
+      - PREVIEW_DOMAIN=${PREVIEW_DOMAIN}
+    volumes:
+      - ./caddy/Caddyfile.dev:/etc/caddy/Caddyfile:ro
+      - site_dev:/srv/site:ro
+      - previews_dev:/srv/previews:ro
+      - caddy_data_dev:/data
+      - caddy_config_dev:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge_dev, internal_dev]
+
+  # ─── API (dev): uvicorn с --reload, код с хоста ───
+  api:
+    build:
+      context: ../services/api
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_dev:5432/${POSTGRES_DB}
+      - REPO_PATH=/repo
+      - SITE_PATH=/site
+      - PREVIEW_ROOT=/previews
+      - STORAGE_PATH=/storage
+      - LOG_LEVEL=${LOG_LEVEL}
+    volumes:
+      # bind-mount репозитория: docs/ редактируется на хосте и сразу виден в контейнере
+      - ${REPO_HOST_PATH}:/repo
+      # код API с хоста для hot-reload
+      - ../services/api/app:/app/app
+      - ../services/api/scripts:/app/scripts
+      - ../services/api/alembic:/app/alembic
+      - ../services/api/alembic.ini:/app/alembic.ini
+      - storage_dev:/storage
+    ports:
+      - "8000:8000"   # прямой доступ к API для отладки
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      postgres_dev:
+        condition: service_healthy
+    networks: [internal_dev, edge_dev]
+
+  # ─── Worker (dev): код с хоста, --reload в цикле ───
+  worker:
+    build:
+      context: ../services/worker
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_dev:5432/${POSTGRES_DB}
+      - REPO_PATH=/repo
+      - SITE_PATH=/site
+      - PREVIEW_ROOT=/previews
+      - GIT_USER_NAME=isWiki Worker (dev)
+      - GIT_USER_EMAIL=worker@iswiki.local
+      - MKDOKS_STRICT=1
+    volumes:
+      - ${REPO_HOST_PATH}:/repo
+      - ../services/worker/app:/app/app
+      - site_dev:/site
+      - previews_dev:/previews
+    depends_on:
+      postgres_dev:
+        condition: service_healthy
+    networks: [internal_dev]
+
+  # ─── Postgres (dev) ───
+  postgres_dev:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_INITDB_ARGS=--data-checksums
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"   # наружу на 5433, чтобы не конфликтовать с локальным
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [internal_dev]
+
+  # ─── Redis (dev) ───
+  redis_dev:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks: [internal_dev]
+
+volumes:
+  pgdata_dev:
+  site_dev:
+  previews_dev:
+  storage_dev:
+  caddy_data_dev:
+  caddy_config_dev:
+
+networks:
+  edge_dev:
+  internal_dev:

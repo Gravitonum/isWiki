@@ -1,0 +1,1 @@
+# scripts/__init__.py — делает scripts пакетом (для `python -m scripts.seed_pages`)

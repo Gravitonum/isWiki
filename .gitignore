@@ -24,3 +24,10 @@ tools/testenc.py
 # Windows
 Thumbs.db
 Desktop.ini
+
+# Dev secrets (dev-стенд)
+deploy/.env
+deploy/.env.local
+
+# Docker volumes
+.docker/

@@ -1,0 +1,87 @@
+# deploy/caddy/Caddyfile
+#Reverse proxy: статика — напрямую, /api/* — в api, /edit/* — в api (UI),
+# preview.* — в статику previews/ с валидацией JWT-токена.
+
+{
+	# глобальные настройки
+	email admin@{$DOMAIN}
+}
+
+# ─── Основной сайт ──────────────────────────────────────────────────
+{$DOMAIN} {
+	encode zstd gzip
+
+	# API и UI редактирования
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle /edit/* {
+		reverse_proxy api:8000
+	}
+
+	handle /moderation/* {
+		reverse_proxy api:8000
+	}
+
+	# всё остальное — статика mkdocs
+	handle {
+		root * /srv/site
+		file_server
+		try_files {path} {path}/index.html /index.html
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	log {
+		output file /data/access.log {
+			roll_size 50MiB
+			roll_keep 10
+		}
+	}
+}
+
+# ─── Preview-поддомен ────────────────────────────────────────────────
+# Требует wildcard DNS: *.preview.iswiki.example.com → этот VPS
+# (или один preview.iswiki.example.com с подпутями /<token>/).
+{$PREVIEW_DOMAIN} {
+	encode zstd gzip
+
+	# Токен в пути: /eyJ<jti>/...  →  валидируем JWT, затем отдаём из /srv/previews/<jti>/
+	# Caddy сам JWT не валидирует — делаем через forward_auth к api.
+	@no_token path / /favicon.ico
+	handle @no_token {
+		respond "Not found" 404
+	}
+
+	handle {
+		# forward_auth: api проверяет подпись и TTL, возвращает 200/401
+		forward_auth api:8000 {
+			uri /api/v1/internal/preview/verify
+			copy_headers X-Preview-Jti
+		}
+
+		# если auth прошёл — отдаём артефакт
+		root * /srv/previews
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	log {
+		output file /data/preview-access.log {
+			roll_size 10MiB
+			roll_keep 3
+		}
+	}
+}

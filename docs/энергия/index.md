@@ -1,6 +1,6 @@
 # Энергия: от воды к атому
 
-<span class=\"badge badge-ru\">Энергия</span> <span class=\"badge badge-sredne\">До н.э. — XX век</span>
+<span class="badge badge-ru">Энергия</span> <span class="badge badge-sredne">До н.э. — XX век</span>
 
 ## Задача
 

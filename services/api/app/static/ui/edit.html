@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>isWiki — редактор</title>
+  <link rel="stylesheet" href="/ui/hljs.min.css">
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1e222b;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #8b93a7;
+      --accent: #ff6b2c;
+      --error: #ff5470;
+      --ok: #3ddc84;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+      display: flex; flex-direction: column;
+    }
+    header {
+      padding: 10px 18px; border-bottom: 1px solid var(--border);
+      background: var(--panel); display: flex; align-items: center; gap: 14px;
+    }
+    header .crumbs { color: var(--muted); font-size: 13px; }
+    header .crumbs a { color: var(--muted); text-decoration: none; }
+    header .crumbs a:hover { color: var(--accent); }
+    header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+    header .user { margin-left: auto; color: var(--muted); font-size: 13px; }
+    header .user a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+    main {
+      flex: 1; display: grid; grid-template-columns: 1fr 1fr;
+      gap: 0; min-height: 0;
+    }
+    .pane {
+      display: flex; flex-direction: column; min-width: 0; min-height: 0;
+      border-right: 1px solid var(--border);
+    }
+    .pane:last-child { border-right: 0; }
+    .pane-head {
+      padding: 8px 14px; background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px; color: var(--muted); text-transform: uppercase;
+      letter-spacing: .5px; display: flex; justify-content: space-between;
+    }
+    .pane-head .stat { color: var(--muted); text-transform: none; letter-spacing: 0; }
+    textarea {
+      flex: 1; padding: 16px; background: var(--bg); color: var(--text);
+      border: 0; outline: none; resize: none;
+      font-family: "SF Mono", "Cascadia Code", Consolas, "Courier New", monospace;
+      font-size: 13px; line-height: 1.6; tab-size: 2;
+    }
+    .preview {
+      flex: 1; overflow: auto; padding: 20px 28px;
+      line-height: 1.65; color: var(--text);
+    }
+    .preview h1, .preview h2, .preview h3 { line-height: 1.25; margin: 1.2em 0 .5em; }
+    .preview h1 { border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+    .preview h2 { border-bottom: 1px solid var(--border); padding-bottom: .3em; }
+    .preview a { color: var(--accent); }
+    .preview code {
+      background: var(--panel-2); padding: 2px 6px; border-radius: 4px;
+      font-family: "SF Mono", Consolas, monospace; font-size: 13px;
+    }
+    .preview pre {
+      background: var(--panel-2); padding: 12px; border-radius: 8px;
+      overflow: auto; border: 1px solid var(--border);
+    }
+    .preview pre code { background: transparent; padding: 0; }
+    .preview blockquote {
+      border-left: 3px solid var(--accent); margin: 1em 0; padding: .2em 1em;
+      color: var(--muted);
+    }
+    .preview table { border-collapse: collapse; margin: 1em 0; }
+    .preview th, .preview td { border: 1px solid var(--border); padding: 6px 10px; }
+    .preview th { background: var(--panel-2); }
+    .preview img { max-width: 100%; }
+    footer {
+      padding: 10px 18px; border-top: 1px solid var(--border);
+      background: var(--panel); display: flex; gap: 10px; align-items: center;
+    }
+    .btn {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); cursor: pointer;
+      font-size: 13px;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    footer .msg { font-size: 13px; }
+    footer .msg.ok { color: var(--ok); }
+    footer .msg.err { color: var(--error); }
+    footer .spacer { flex: 1; }
+    .hint {
+      color: var(--muted); font-size: 12px; margin-right: auto;
+    }
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      .pane { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+</head>
+<body>
+  <header>
+    <div class="crumbs">
+      <a href="/">← на сайт</a> ·
+      <span id="pageTitle">редактор</span>
+    </div>
+    <h1 id="h1Title">Редактирование</h1>
+    <div class="user" id="userBox">
+      <span id="userName"></span>
+      <a href="/ui/auth.html">сменить пользователя</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="pane">
+      <div class="pane-head">
+        <span>Markdown</span>
+        <span class="stat" id="charStat">0 символов</span>
+      </div>
+      <textarea id="editor" spellcheck="false" placeholder="Загрузка…"></textarea>
+    </section>
+    <section class="pane">
+      <div class="pane-head">
+        <span>Live preview</span>
+        <span class="stat" id="previewStat">—</span>
+      </div>
+      <div class="preview" id="preview"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span class="hint" id="hint">Комментарий к правке (необязательно)</span>
+    <input type="text" id="comment" placeholder="Что изменили и зачем…"
+           style="flex:1;padding:8px 10px;background:var(--bg);border:1px solid var(--border);
+                  border-radius:8px;color:var(--text);font-size:13px;">
+    <span class="msg" id="msg"></span>
+    <button class="btn primary" id="submitBtn">Отправить на модерацию</button>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>
+    const API = '/api/v1';
+    const $ = (id) => document.getElementById(id);
+    const state = { slug: null, pageId: null, currentMd: '', originalMd: '' };
+
+    marked.setOptions({
+      gfm: true,
+      breaks: false,
+      highlight: (code, lang) => {
+        if (lang && hljs.getLanguage(lang)) {
+          try { return hljs.highlight(code, { language: lang }).value; } catch {}
+        }
+        return hljs.highlightAuto(code).value;
+      },
+    });
+
+    const showMsg = (kind, text) => {
+      const el = $('msg');
+      el.className = 'msg ' + kind;
+      el.textContent = text;
+    };
+    const esc = (s) => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    function updateStats() {
+      const md = $('editor').value;
+      $('charStat').textContent = `${md.length} символов, ${md.split('\n').length} строк`;
+      const dirty = md !== state.originalMd;
+      $('submitBtn').disabled = !dirty;
+      $('submitBtn').textContent = dirty ? 'Отправить на модерацию' : 'Нет изменений';
+    }
+
+    function renderPreview() {
+      const md = $('editor').value;
+      const html = marked.parse(md);
+      $('preview').innerHTML = DOMPurify.sanitize(html);
+      // подсветка кода
+      $('preview').querySelectorAll('pre code').forEach(block => {
+        try { hljs.highlightElement(block); } catch {}
+      });
+      $('previewStat').textContent = `${md.length} симв. → ${$('preview').innerHTML.length} симв. HTML`;
+    }
+
+    const debounce = (fn, ms) => {
+      let t;
+      return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+    };
+
+    async function loadPage() {
+      try {
+        const r = await fetch(API + '/pages/' + encodeURIComponent(state.slug),
+                              { credentials: 'include' });
+        if (!r.ok) {
+          $('editor').value = '';
+          $('preview').innerHTML = '<p style="color:var(--error)">Страница не найдена</p>';
+          showMsg('err', 'Страница не найдена');
+          return;
+        }
+        const p = await r.json();
+        state.pageId = p.id;
+        state.currentMd = p.content || '';
+        state.originalMd = p.content || '';
+        $('editor').value = p.content || '';
+        $('h1Title').textContent = p.title;
+        $('pageTitle').textContent = p.slug;
+        document.title = `${p.title} — isWiki`;
+        updateStats();
+        renderPreview();
+      } catch (err) {
+        showMsg('err', 'Сеть: ' + err.message);
+      }
+    }
+
+    async function checkSession() {
+      try {
+        const r = await fetch(API + '/auth/me', { credentials: 'include' });
+        if (r.ok) {
+          const u = await r.json();
+          $('userName').textContent = `Вы: ${u.nickname}`;
+          return u;
+        }
+      } catch {}
+      location.href = '/ui/auth.html';
+    }
+
+    async function submit() {
+      const btn = $('submitBtn');
+      const comment = $('comment').value.trim() || null;
+      btn.disabled = true;
+      btn.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px"></span>Отправка…';
+      try {
+        const r = await fetch(API + '/pages/' + encodeURIComponent(state.slug) + '/draft', {
+          method: 'POST', credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug: state.slug,
+            path: 'docs/' + state.slug + '.md',
+            title: $('h1Title').textContent,
+            proposed_md: $('editor').value,
+            comment: comment,
+          }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) {
+          state.originalMd = $('editor').value;
+          updateStats();
+          showMsg('ok', `Правка #${d.id} отправлена на модерацию`);
+          setTimeout(() => location.href = '/ui/moderation.html', 1500);
+        } else {
+          showMsg('err', d.detail || JSON.stringify(d.errors || d));
+          btn.disabled = false;
+          btn.textContent = 'Отправить на модерацию';
+        }
+      } catch (err) {
+        showMsg('err', 'Сеть: ' + err.message);
+        btn.disabled = false;
+        btn.textContent = 'Отправить на модерацию';
+      }
+    }
+
+    $('editor').addEventListener('input', debounce(() => { updateStats(); renderPreview(); }, 150));
+    $('submitBtn').addEventListener('click', submit);
+
+    // init
+    state.slug = decodeURIComponent(location.pathname.replace(/^\/ui\/edit\//, '').replace(/\/$/, ''));
+    checkSession().then(() => { if (state.slug) loadPage(); else showMsg('err', 'Не указан slug страницы'); });
+  </script>
+</body>
+</html>

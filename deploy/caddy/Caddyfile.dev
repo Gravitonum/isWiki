@@ -1,0 +1,67 @@
+# deploy/caddy/Caddyfile.dev — dev-конфигурация Caddy (HTTP, без реального TLS)
+# Слушает на localhost:8080 (основной) и localhost:8081 (preview).
+
+{
+	# dev: отключаем авто-TLS (мы за reverse-proxy на localhost)
+	auto_https off
+	admin off
+}
+
+# ─── Основной сайт (dev) ──────────────────────────────────────────
+http://localhost:8080 {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle /ui/* {
+		reverse_proxy api:8000
+	}
+
+	handle /edit/* {
+		reverse_proxy api:8000
+	}
+
+	handle /moderation/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv/site
+		file_server
+		try_files {path} {path}/index.html /index.html
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# в dev не ставим HSTS — он ломает localhost
+		-Server
+	}
+}
+
+# ─── Preview (dev) ─────────────────────────────────────────────────
+http://localhost:8081 {
+	encode zstd gzip
+
+	@no_token path /
+	handle @no_token {
+		respond "Not found" 404
+	}
+
+	handle {
+		forward_auth api:8000 {
+			uri /api/v1/internal/preview/verify
+			copy_headers X-Preview-Jti
+		}
+		root * /srv/previews
+		file_server
+	}
+
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+}

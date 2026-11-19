@@ -76,6 +76,7 @@ extra_css:
 
 extra_javascript:
   - js/extra.js
+  - js/floating-edit-btn.js
 
 extra:
   social:

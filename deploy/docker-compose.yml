@@ -1,0 +1,145 @@
+# deploy/docker-compose.yml — инфраструктура isWiki с публичным редактированием
+# Запуск:  docker compose -f deploy/docker-compose.yml up -d
+# Требует:  Docker 24+, Docker Compose v2.20+, домен с A-записью на этот VPS.
+#
+# Секреты и конфиг — в .env рядом с этим файлом (см. deploy/.env.example).
+# Volume'ы:
+#   - pgdata      — PostgreSQL
+#   - repo        — git-репозиторий контента (shared между api и worker)
+#   - site        — готовый статический сайт (mkdocs build → сюда, caddy читает)
+#   - previews    — артефакты preview-сборок
+#   - caddy_data  — TLS-сертификаты
+
+services:
+
+  # ──────────────────────────────────────────────────────────────────
+  # Caddy — reverse proxy + раздача статики + авто-TLS
+  # ──────────────────────────────────────────────────────────────────
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    environment:
+      - DOMAIN=${DOMAIN}
+      - PREVIEW_DOMAIN=${PREVIEW_DOMAIN}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - site:/srv/site:ro                 # основной сайт (read-only для caddy)
+      - previews:/srv/previews:ro          # preview-артефакты
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [edge, internal]
+
+  # ──────────────────────────────────────────────────────────────────
+  # API — FastAPI: auth, очередь правок, модерация, аудит
+  # ──────────────────────────────────────────────────────────────────
+  api:
+    build:
+      context: ./services/api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REPO_PATH=/repo
+      - SITE_PATH=/site
+      - PREVIEW_ROOT=/previews
+      - STORAGE_PATH=/storage
+    volumes:
+      - repo:/repo:ro                       # API только читает git; пишет worker
+      - storage:/storage                   # загрузки/аватары (опц.)
+      - previews:/previews                 # API кладёт задания для worker'а
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal, edge]
+
+  # ──────────────────────────────────────────────────────────────────
+  # Worker — merge/approve правок, сборка mkdocs, деплой в site/
+  # Читает очередь из Postgres (LISTEN/NOTIFY) + Redis (опц. для preview).
+  # ──────────────────────────────────────────────────────────────────
+  worker:
+    build:
+      context: ./services/worker
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      - REPO_PATH=/repo
+      - SITE_PATH=/site
+      - PREVIEW_ROOT=/previews
+      - GIT_USER_NAME=isWiki Worker
+      - GIT_USER_EMAIL=worker@iswiki.local
+      - MKDOKS_STRICT=1
+    volumes:
+      - repo:/repo                           # read-write: worker делает merge
+      - site:/site                           # worker делает mkdocs build сюда
+      - previews:/previews                   # preview-сборки
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [internal]
+    # worker не публикует портов — наружу доступен только через api/caddy.
+
+  # ──────────────────────────────────────────────────────────────────
+  # Postgres — users, pages, suggested_edits, moderator_actions, audit_log
+  # ──────────────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_INITDB_ARGS=--data-checksums
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [internal]
+
+  # ──────────────────────────────────────────────────────────────────
+  # Redis — rate limiting + очередь preview-задач (опционально на MVP)
+  # ──────────────────────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "60", "1", "--loglevel", "warning"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+
+volumes:
+  pgdata:
+  redisdata:
+  repo:
+  site:
+  previews:
+  caddy_data:
+  caddy_config:
+  storage:
+
+networks:
+  edge:        # caddy ↔ api (публичная граница)
+  internal:    # api ↔ worker ↔ postgres ↔ redis (без выхода наружу)
