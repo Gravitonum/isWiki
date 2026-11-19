@@ -43,6 +43,22 @@ Python и виртуальное окружение уже развёрнуты 
 .\.venv\Scripts\python.exe tools\checklinks3.py
 ```
 
+### Граф зависимостей кода (CodeGraph)
+
+[CodeGraph](https://pypi.org/project/codegraph/) — статический анализатор Python-кода: строит граф сущностей (модули, классы, методы) и их зависимостей, генерирует интерактивную D3.js-визуализацию без выполнения кода. Инструмент разработки, в `requirements.txt` не входит.
+
+```powershell
+.\codegraph.ps1
+```
+
+или вручную (переменная `PYTHONUTF8=1` обязательна — иначе файлы в UTF-8 падают на кодировке cp1251):
+
+```powershell
+$env:PYTHONUTF8=1; .\.venv\Scripts\codegraph.exe tools --output codegraph.html
+```
+
+Результат — `codegraph.html` в корне проекта, инструмент сам открывает его в браузере. Целевая папка по умолчанию — `tools/` (основные скрипты проекта).
+
 ## Структура
 
 ```
