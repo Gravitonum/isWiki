@@ -27,8 +27,9 @@
 	# всё остальное — статика mkdocs
 	handle {
 		root * /srv/site
-		file_server
-		try_files {path} {path}/index.html /index.html
+		file_server {
+			index index.html
+		}
 	}
 
 	header {
