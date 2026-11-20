@@ -26,6 +26,21 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T a
 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T worker sh -c "cd /app; python -c \"from app.main import build_site; build_site()\""
 ```
 
+## Пересборка
+
+После правок контента (`docs/`, `mkdocs.yml`) пересоберите статику в volume `site_dev`:
+
+```powershell
+.\rebuild-site.ps1
+```
+
+После правок Python-кода или Dockerfile пересоберите образы и контейнеры:
+
+```powershell
+.\rebuild-docker.ps1            # только контейнеры
+.\rebuild-docker.ps1 -WithSite  # контейнеры + статику
+```
+
 ## Что где слушает
 
 | Порт | Сервис | Назначение |

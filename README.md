@@ -6,42 +6,87 @@ Wiki-база технологий для попаданцев и прогрес
 
 ## Стек
 
-- [MkDocs](https://www.mkdocs.org/) 1.6 + [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) 9.5
-- Markdown-файлы в `docs/`
-- Git — история правок и версионность
+- [MkDocs](https://www.mkdocs.org/) 1.6 + [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) 9.5 — сборка сайта
+- FastAPI + asyncpg — API редактирования и модерации (`services/api`)
+- PostgreSQL 16 — база, Redis 7 — очередь задач воркера
+- Worker — merge правок и сборка сайта (`services/worker`)
+- Caddy — reverse proxy и раздача статики
+- Docker Compose — локальный стенд и деплой (`deploy/`)
+- Markdown-файлы в `docs/`, Git — история правок и версионность
 - GitHub Pages / Cloudflare Pages — хостинг
 
 ## Локальный запуск
 
-Python и виртуальное окружение уже развёрнуты в `.venv/`:
-
-Локальный запуск проще всего через хелпер:
-
-```powershell
-.\serve.ps1
-```
-
-Он проверяет наличие `.venv/` и стартует сервер на `http://127.0.0.1:8000/`. Пересборка — на лету.
-
-Вручную:
+Проект поднимается в Docker Compose: Caddy + API + worker + Postgres + Redis.
+Полная инструкция — [deploy/README-dev.md](deploy/README-dev.md).
 
 ```powershell
-.\.venv\Scripts\python.exe -m mkdocs serve
+# 1. скопировать dev-окружение (один раз)
+cp deploy/.env.dev deploy/.env
+
+# 2. поднять стек (первый раз — соберёт образы)
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d --build
+
+# 3. дождаться healthy и применить миграции
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; PYTHONPATH=/app python -m alembic upgrade head"
+
+# 4. поправить права на volume (worker бежит под non-root)
+MSYS_NO_PATHCONV=1 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T -u root worker chown -R worker:worker /site /repo /previews
+
+# 5. наполнить индекс страниц и создать админа
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages; python -m scripts.seed_admin"
 ```
 
-Собрать статику:
+### Адреса
+
+| Порт | Сервис | Адрес |
+|---|---|---|
+| 8080 | сайт (Caddy) | http://localhost:8080/ |
+| 8080 | логин/регистрация | http://localhost:8080/ui/auth.html |
+| 8080 | модерация | http://localhost:8080/ui/moderation.html |
+| 8080 | Swagger API | http://localhost:8080/api/docs |
+| 8000 | API напрямую (отладка) | http://localhost:8000/healthz |
+| 5433 | Postgres | localhost:5433 |
+| 6380 | Redis | localhost:6380 |
+
+> **Порт 8000 — это API, а не сайт.** На `/isWiki/` он вернёт 404 (`{"type":"about:blank","title":"Not Found",...}`).
+> Сайт живёт на **8080**.
+
+Тестовый админ после сидов: `admin@example.com` / `admin`.
+
+### Полезные команды
+
+```bash
+# логи
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml logs -f api
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml logs -f worker
+
+# перезапуск
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml restart
+
+# полный сброс dev-стенда (осторожно: удалит БД)
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml down -v
+```
+
+### Только контент (без Docker)
+
+Если правите только Markdown и не трогаете API, можно обойтись локальным MkDocs.
+Порт 8001 выбран намеренно — 8000 занят контейнером API.
 
 ```powershell
-.\.venv\Scripts\python.exe -m mkdocs build
+.\.venv\Scripts\python.exe -m mkdocs serve --dev-addr 127.0.0.1:8001
 ```
 
-Результат — в `site/`.
+Сайт откроется на `http://127.0.0.1:8001/isWiki/` — путь `/isWiki/` соответствует `site_url` в `mkdocs.yml`.
+Пересборка статики: `.\.venv\Scripts\python.exe -m mkdocs build` → результат в `site/`.
 
 Проверить, что ни одна внутренняя ссылка не сломана:
 
 ```powershell
 .\.venv\Scripts\python.exe tools\checklinks3.py
 ```
+
+## Утилиты
 
 ### Граф зависимостей кода (CodeGraph)
 
@@ -76,18 +121,31 @@ $env:PYTHONUTF8=1; .\.venv\Scripts\python.exe tools\gen_drevo.py
 docs/
 ├── index.md                 посадочная: эпоха / область / узкие места
 ├── временная-лента.md       главная хронологическая навигация
+├── в-разработке.md          страницы-заготовки
 ├── палеолит/, неолит/       ранние эпохи
 ├── металлы/, строительство/, дерево/, рыболовство/,
 │   энергия/, химия/, транспорт/, письменность/,
-│   печатное-дело/, сельское-хозяйство/, военное-дело/,
-│   медицина/, наука/, электричество/, промышленность/,
-│   компьютеры/, оптика/, быт/
+│   печатное-дело/, сельское-хозяйство/, торговля/,
+│   военное-дело/, медицина/, биология/, наука/,
+│   электричество/, электроника/, промышленность/,
+│   компьютеры/, оптика/, связь/, искусство/, быт/
 ├── технологии/              обзор всех областей + технологическое древо
 ├── проблемы/                чего в мире нет (узкие места)
 ├── мир/                     уровень технологий, ресурсы
 ├── справка/                 шаблон, правила, красные темы
+├── навигация/               служебные страницы навигации
 ├── css/ и js/               оформление
 └── templates/               служебные шаблоны темы
+
+services/
+├── api/                     FastAPI: авторизация, правки, модерация
+└── worker/                  merge правок и сборка сайта
+
+deploy/
+├── docker-compose.dev.yml   dev-стенд
+├── docker-compose.yml       прод
+├── caddy/                   конфигурация Caddy
+└── README-dev.md            подробный гайд по dev-стенду
 ```
 
 ## Как писать статью
