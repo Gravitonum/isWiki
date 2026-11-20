@@ -20,6 +20,11 @@
 </div>
 
 <div class="card" markdown>
+### [CRISPR](crispr.md)
+2012, Дудна и Шарпантье. Точечное редактирование генома.
+</div>
+
+<div class="card" markdown>
 ### [mRNA-вакцина](mrna-vaccine.md)
 2020. Синтетическая мРНК в липидных наночастицах.
 </div>
