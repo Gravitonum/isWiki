@@ -1,100 +1,99 @@
 # mRNA-вакцина (синтетическая мРНК в липидных наночастицах)
 
-<span class="badge badge-ru">Медицина</span> <span class="badge badge-sредne">2020</span> <span class="badge badge-problem">сверхчистое оборудование</span>
+<span class="badge badge-ru">Медицина</span> <span class="badge badge-sredne">2020</span> <span class="badge badge-problem">сверхчистое оборудование</span>
 
 ## Задача
 
-Создать вакцину, которая содержит не сам antigen или ослабленный virus, а instructions — synthetic messenger RNA molecule encoding viral antigen protein. Once injected into muscle cells, the cell's own machinery reads this mRNA and produces antigen protein → immune system sees it as foreign → generates antibodies + T-cell response → immunological memory.
+Создать вакцину, которая содержит не сам антиген или ослабленный virus, а инструкции — синтетический messenger RNA молекула, кодирующая белок вирусного антигена. После инъекции в мышечный клетка собственная биологическая машина считывает этот mRNA и производит антиген-проtein → иммунная система распознаёт его как чужой → вырабатывает антитела + T-клеточный ответ → иммунологическая память.
 
-Это радикально другой подход: вместо injecting killed/attenuated pathogen (как у Дженнера или Пастера), мы inject genetic code и заставляем тело производить antigen self-generated. Faster development, easier production scalability, ability to rapidly swap target antigens by changing just the encoded sequence.
+Это радикально другой подход: вместо введения убитого/ослабленного патогена (как у Дженнера или Пастера), мы вводим генетический код и заставляем тело производить антиген самостоятельно. Быстрее разработка, проще масштабируемое производство, возможность быстро менять целевые антигены, изменив лишь кодируемую последовательность.
 
 ## Стартовая точка
 
-Мир знает: молекулярная биология существует (DNA double helix discovered 1953, genetic code cracked 1960s), recombinant DNA technology (1970s), polymerase chain reaction PCR (1985). Lipid nanoparticles for drug delivery developed 2000s–2010s. Nucleoside modification (pseudouridine in mRNA) reduces innate immune rejection of synthetic mRNA.
+Мир знает: молекулярная биология существует (двойная спираль ДНК открыта в 1953 г., расшифровка генетического кода в 1960-е, рекомбинантные технологии ДНК в 1970-е, полимеразная цепная реакция ПЦР в 1985 г.). Технологии доставки липидными наночастицами разрабатывались в 2000-е–2010-е. Модификация нуклеозидов (псевдотрифосфат в mRNA) снижает нежелательную иммунную реакцию на синтетический mRNA.
 
-But mRNA vaccines require:
-- Molecular biology lab with biosafety level equipment.
-- Enzyme synthesis machine (T7 RNA polymerase transcription kit, ~).
-- Ultra-pure reagents (nuclease-free water, high-fidelity enzymes).
-- Lipid nanoparticle formulation capability (microfluidic mixing device, ultra-pure lipids).
-- Cold chain storage at -20 °C to -70 °C.
+Но mRNA-вакцины требуют:
+- Молекулярной биологии лаборатории с уровнем биобезопасности.
+- Аппарата для синтеза фермента (комплект T7 РНК-полимераза транскрипции, ~).
+- Ультрачистых реагентов (вода без нуклеаз, высокочувствительных ферментов).
+- Возможности формулировки липидных наночастиц (микрожидкостный смешиватель, ультрачистые липиды).
+- Холодовой цепи хранения при -20 °C до -70 °C.
 
-None of this is available outside advanced industrialized countries post-2000.
+Ничего из этого не доступно за пределами развитых индустриальных стран после 2000 года.
 
-Ресурсы: synthetic nucleotides (ATP, UTP, GTP, CTP modified with pseudouridine), lipid molecules (ionizable amino-lipid, cholesterol, phospholipid, PEG-lipid), buffer salts, nuclease-free water. Все требуют petrochemical + biochemical infrastructure.
+Ресурсы: синтетические нуклеотиды (АТФ, УТФ, ГТФ, ЦТФ, модифицированные псевдотрифосфатом), липидные молекулы (ионные аминолипиды, холестерин, фосфолипид, PEG-липид), буферные соли, вода без нуклеаз. Все требуют нефтехимической + биохимической инфраструктуры.
 
 ## Как делали исторически
 
-Modern mRNA vaccine development timeline:
-- **1990:** first successful gene therapy using mRNA injection (Jae et al.). Proved concept: mRNA delivered into cells → translated into protein. But unstable, degraded quickly, caused innate immune response.
-- **2005:** Karikó and Weissman published key paper showing that nucleoside-modified mRNA (replacing uridine with pseudouridine) dramatically reduces innate immune activation while maintaining translation efficiency.
-- **2012–2018:** lipid nanoparticle (LNP) delivery refined. Ionizable amino-lipids (like DLin-MC3-DMA, ALC-0330) allow efficient cellular uptake and endosomal escape.
-- **2020:** BioNTech/Pfizer (BNT162b2) and Moderna (mRNA-1273) developed SARS-CoV-2 vaccines within weeks of genome sequencing, due to pre-existing platform.
+Хронология разработки современных mRNA-вакцин:
+- **1990:** первое успешное применение генной терапии с инъекцией mRNA (Jae et al.). Доказана концепция: mRNA доставляется в клетки → транслируется в белок. Но нестабильен, быстро разрушается, вызывал нежелательную иммунную реакцию.
+- **2005:** Karikó и Weissman опубликовали ключевую работу, показав, что нуклеозидная модифицированная mRNA (замена уридина псевдотрифосфатом) резко снижает активацию нежелательной иммунной системы при сохранении эффективности трансляции.
+- **2012–2018:** доставка липидными наночастицами (LNP) дорабатывалась. Ионные аминолипиды (например, DLin-MC3-DMA, ALC-0330) обеспечивают эффективный клеточный захват и эндосомный выход.
+- **2020:** BioNTech/Pfizer (BNT162b2) и Moderna (mRNA-1273) разработали вакцины против SARS-CoV-2 в течение недель после секвенции генома, благодаря существующей платформе.
 
-Production process for Pfizer/BioNTech BNT162b2:
-1. Clone Sars-CoV-2 spike gene (optimized codons, stabilizing mutations) into circular DNA template (plasmid).
-2. Linearize plasmid by restriction enzyme digestion.
-3. Transcribe linear DNA into mRNA using T7 RNA polymerase →產物 capped mRNA with pseudouridine modification.
-4. Purify mRNA (remove unincorporated nucleotides, enzymes, contaminants) via chromatography.
-5. Formulate into lipid nanoparticles: mix purified mRNA with lipid mixture (ionizable lipid + DSPC + cholesterol + PEG-lipid) using microfluidic chip (rapid aqueous-to-organic phase mixing → spontaneous LNP formation).
-6. Dilute, filter (0.22 µm sterilizing filter), fill into vials.
-7. Store at -70 °C (ultra-cold freezer required).
+Процесс производства Pfizer/BioNTech BNT162b2:
+1. Клонировать ген Spike вируса SARS-CoV-2 (оптимизированные кодоны, стабилизирующие мутации) в круглый ДНК-шаблон (плазмид).
+2. Линейзовать плазмиду расщеплением ферментом.
+3. Транскрибировать линейный ДНК в mRNA с помощью T7 РНК-полимеразы → продукт capped mRNA с модификацией псевдотрифосфатом.
+4. Очистить mRNA (удалить несвязанные нуклеотиды, ферменты, примеси) методом хроматографии.
+5. Сформулировать в липидные наночастицы: смешать очищенный mRNA с липидной смесью (ионный липид + DSPC + холестерин + PEG-липид) с помощью микрожидкостного чипа (быстрое фазовое разделение → спонтанная LNP формирование).
+6. Разнести, отфильтровать (0,22 мкм стерилизующий фильтр), заполнить во флаконы.
+7. Хранить при -70 °C (нужен ультра-холодильник).
 
 ## Пошагово
 
-1. **Design the antigen sequence.** Identify target virus (SARS-CoV-2 spike protein). Optimize codon usage for human cells. Add stabilizing mutations (e.g., proline substitution to lock prefusion conformation). Design full-length open reading frame (ORF). *Риск：** если последовательность wrong or contains cryptic splice sites → cell makes wrong protein or nothing useful.
+1. **Проектировать последовательность антигена.** Определить целевой вирус (SARS-CoV-2 spike protein). Оптимизировать кодоны под человеческие клетки. Добавить стабилизирующие мутации (например, замена пролина для фиксации префолдинговой конформации). Спроектировать полный открытый рамку считывания (ORF). *Риск:* если последовательность неверна или содержит криптные сайты сайленсинга → клетка синтезирует неправильный белок или ничего полезного.
 
-2. **Synthesize DNA template.** PCR-amplify optimized ORF, clone into plasmid vector containing T7 promoter upstream and downstream poly-A tail sequence. Transform into bacteria (E. coli DH5α), grow overnight in LB medium with antibiotic selection. Extract plasmid DNA using alkaline lysis protocol. *Риск:** bacterial contamination of plasmid prep → degraded mRNA after transcription. Quality control via agarose gel electrophoresis и spectrophotometry (A260/A280 > 1.8).
+2. **Синтезировать ДНК-шаблон.** ПЦР-амплифицировать оптимизированный ORF, клонировать в вектор плазмиды с промотором T7 и поли-A хвостом. Трансформировать в бактерии (E. coli DH5α), вырастить ночь в среде LB с антибиотик-селекцией. Экстрактировать ДНК плазмиды методом алькализованной экстракции. *Риск:* бактериальная контаминация препарата плазмиды → деградация mRNA после транскрипции. Контроль качества методом электрофореза на агарозе и спектрофометрии (A260/A280 > 1,8).
 
-3. **Linearize the plasmid.** Digest circular plasmid with specific restriction enzyme → produce linear template for transcription. Run on gel to verify correct size. Purify fragments. *Риск:** incomplete digestion → circular templates transcribe continuously, producing abnormally long RNA products.
+3. **Линейзовать плазмиду.** Расколоть круглую плазмиду специфическим рестрикционным ферментом → получить линейный шаблон для транскрипции. Проверить на геле правильный размер. Очистить фрагменты. *Риск:* неполное расщепление → круглые шаблоны транскрибируются непрерывно, давая аномально длинные РНК-продукты.
 
-4. **Transcribe mRNA in vitro.** Mix linearized DNA template with NTP mix (containing modified N1-methyl-pseudouridine instead of standard UTP), T7 RNA polymerase, cap analog (ARCA), buffer. Incubate at 37°C for 2 hours. Treat with DNase to remove template DNA. *Риск:** incomplete capping → uncapped mRNA recognized by cellular sensors → rapid degradation + strong innate immune response (fever, cytokine storm risk).
+4. **Транскрибировать mRNA in vitro.** Смешать линейный ДНК-шаблон с NTP-миксом (с модифицированным N1-methyl-pseudouridine вместо стандартного UTP), T7 РНК-полимеразой, аналогом метки капа (ARCA), буфером. Инкубировать при 37 °C в течение 2 часов. Обработать ДНазой для удаления шаблонной ДНК. *Риск:* неполное капирование → некапированный mRNA распознаётся клеточными сенсорами → быстро разрушается + сильная нежелательная иммунная реакция (лихорадка, риск цитокинового шторма).
 
-5. **Purify mRNA.** Use silica-column binding (RNA binds to column in high salt, wash away proteins/enzymes/NTPs, elute in low salt/nuclease-free water). Check purity by capillary electrophoresis (Agilent TapeStation): should show single sharp peak at expected molecular weight, no smearing (degradation) or small peaks (short fragments). *Риск：** residual RNase from environment degrades mRNA during purification. Nuclease-free environment critical.
+5. **Очистить mRNA.** Использовать сорбцию на силос-колонке (РНК связывается с колонкой в высоко-концентратной соли, протываются белки/ферменты/НТП, элюция в низкой соли/воде без нуклеаз). Проверить чистоту капиллярным электрофорезом (Agilent TapeStation): должен быть один резкий пик в ожидаемой молекулярной массе, без размазывания (деградации) или мелких пиков (короткие фрагменты). *Риск:* остаточная нуклеаза из окружающей среды разрушает mRNA во время очистки. Критична нуклеазная чистая среда.
 
-6. **Formulate into lipid nanoparticles.** Mix purified mRNA solution with aqueous ethanol buffer containing ionizable lipid (ALC-0315/DLN-KDLL), DSPC, cholesterol, PEG-2000-DMG. Rapidly inject aqueous RNA stream into organic lipid stream using microfluidic mixer (T-junction or staggered herringbone pattern). Within seconds, lipids self-assemble around mRNA →形成 LNP of ~80–100 nm diameter. Dilute with PBS, filter sterilize. *Риск：** particle size distribution affects biodistribution — too big (>150nm) gets trapped in lung; too small (<50nm) may not protect RNA from degradation. Need precise flow rate control.
+6. **Сформулировать в липидные наночастицы.** Смешать очищенное mRNA-решение с водным этанолом-буфером, содержащим ионный липид (ALC-0315/DLN-KDLL), DSPC, холестерин, PEG-липид. Быстро ввести водный поток mRNA в органический липидный поток с помощью микрожидкостного миксера (разрыв Т-образной конструкции или паттерн staggered herringbone). За секунды липиды самоорганизуются вокруг mRNA → формируется LNP диаметром ~80–100 нм. Разнести в PBS, стерилизовать фильтром. *Риск:* распределение размера частиц влияет на биодоступность — слишком большие (>150 нм) застревают в лёгких; слишком малые (<50 нм) могут не защищать РНК от деградации. Нужен точный контроль потока.
 
-7. **Quality control tests.** Particle size by dynamic light scattering (DLS). Encapsulation efficiency by RiboGreen fluorescence assay. Potency by in vitro translation followed by ELISA for produced antigen. Endotoxin testing (LAL assay). Sterility test (bacterial/fungal culture growth). *Риск：** QC requires sophisticated instruments unavailable outside research labs. No cheap alternatives exist.
+7. **Провести тесты контроля качества.** Размер частиц динамическим светосорбцией (DLS). Эффективность encapsulation с помощью флуоресцентного анализа RiboGreen. Потенциал через in vitro трансляцию с последующей ELISA на полученный антиген. Контроль endotокинами (LAL-ассаяция). Статическая проверка (культура бактерий/грибов). *Риск:* контроль качества требует сложного оборудования, недоступного вне исследовательских лабораторий. Дешёвых альтернатив нет.
 
-8. **Fill and freeze.** Dispense into glass vials, stopper, seal under nitrogen atmosphere (prevent oxidation of ionizable lipid). Store at -70 °C until distribution. *Риск:** once thawed and used, vaccine must be used within 5–12 hours (depends on dilution). Cannot be refrozen. Supply chain cold chain breaks → waste.
+8. **Фасовать и заморозить.** Разлить во флаконы, остановить, запечатать атмосферой азота (предотвратить окисление ионного липида). Хранить при -70 °C до распространения. *Риск:* после разморозки и использования вакцина должна использоваться в течение 5–12 часов (зависит от разведения). Не может быть повторной заморозки. Нарушение холодовой цепи → потери.
 
 ## Чего не хватает
 
-- **Молекулярной биологии инфраструктуры** — без термал циклеров, электрофорез аппаратов, спектрофотометров, центрифуг нельзя синтезировать nor purify mRNA. Весь процесс требует university-level molecular biology lab.
-- **Высокоочищенных реагентов** — нуклеазно-чистая вода, high-fidelity ферменты, synthetic nucleotides с модификациями (N1-methylpseudouridine). Эти материалы производятся только несколькими компаниями worldwide (Thermo Fisher, Merck, Biognost).
-- **Microfluidics для LNP formulation** — precise mixing at microliter-per-second flow rates required for consistent particle size. Hand-made alternative (syringe pump + T-connector) possible but yields variable results. Batch-to-batch consistency suffers.
-- **Сверххолодного хранения (-70°C)** — стандартные холодильники (-20°C) insufficient for long-term stability. Dry ice (-78.5°C) usable for transport but logistics expensive. См. общую проблему [холодовой цепи](../проблемы/критические-узкие-места.md).
+- **Инфраструктуры молекулярной биологии** — без термальных циклеров, аппаратов электрофореза, спектрофотометров, центрифуг нельзя синтезировать и очистить mRNA. Весь процесс требует лаборатории уровня университетской биологии.
+- **Высокочистых реагентов** — вода без нуклеаз, высокочувствительные ферменты, синтетические нуклеотиды с модификациями (N1-methylpseudouridine). Эти материалы производятся только несколькими компаниями в мире (Thermo Fisher, Merck, BioNTech).
+- **Микрожидкостные технологии LNP** — требуется точное смешивание при скоростях потоков, достаточных для стабильного размера частиц. Ручной вариант (подача через шприцевый насос + разъём T) возможен, но даёт переменные результаты. Проблемы с воспроизводимостью партий.
 
 ## Узкие места и риски
 
 | Где | Почему провалится |
 |---|---|
-| Деградация РНК | mRNA extremely susceptible to RNase degradation. Ambient environment contaminated with RNases from skin, dust, bacteria. Must work in RNase-free hood with gloves, dedicated pipettes, certified reagents. |
-| Неоптимальное кодирование | Если использовать natural (не оптимизированный для человека) codon sequence → slower translation → less protein produced → weaker immune response. Codon optimization algorithm known only post-genomic era. |
-| Воспалительная реакция | Even with pseudouridine modification, some patients experience fever, fatigue, headache post-injection. In rare cases (~1 per million for Pfizer) anaphylaxis occurs. Usually due to PEG component, not mRNA itself. |
-| Логистика холода | Requires -70°C ultra-low freezer for storage, -20°C for short-term. Transport in dry ice. Many regions lack infrastructure → vaccine arrives warm → useless. WHO estimates ~30% vaccine wasted due to cold-chain failures in developing countries. |
-| Стоимость производства | Per-dose cost ~–15 for materials + manufacturing overhead. Much higher than traditional killed-virus vaccines (–2/dose). Infrastructure investment (bioreactors, QC labs, cold chain) multiplies total cost. |
+| Деградация РНК | mRNA чрезвычайно чувствителен к нуклеазному разрушению. Окружающая среда содержит нуклеазы из кожи, пыли, бактерий. Нужна работа в нуклеазофобной боксе с перчатками, отдельными pipettами, сертифицированными реагентами. |
+| Неоптимальное кодирование | Если использовать природный (не оптимизированный под человека) кодон-секвенцию → медленнее трансляция → меньше белка → слабый иммунный ответ. Алгоритм оптимизации кодонов известен только постгеномическую эпоху. |
+| Воспалительная реакция | Даже с модификацией псевдотрифосфата часть пациентов испытывает лихорадку, усталость, головную боль после инъекции. В редких случаях (~1 на миллион для Pfizer) возникает анафилаксия. Обычно связано с компонентом PEG, а не с самой mRNA. |
+| Логистика холода | Требуется ультра-холодильная камера при -70 °C для хранения, -20 °C для краткосрочного. Транспортировка на сухом льду. Во многих регионах нет инфраструктуры → вакцина доставляется тёплой → бесполезна. WHO оценивает ~30 % вакцин теряется из-за нарушений холодовой цепи в развивающихся странах. |
+| Стоимость производства | На дозу ~15 (материалы) + ~2 (производственные накладные расходы) против более дешёвых дешевых-киловаттных вакцин. Инвестиции в инфраструктуру (биореакторы, лаборатории контроля, холодовая цепь) многократно увеличивают совокупную стоимость. |
 
 ## Результат и характеристики
 
-Получаем: highly effective vaccine (~95 % against symptomatic SARS-CoV-2 infection initially, ~80 % against severe disease even with variants), fast development cycle (genome sequenced Jan 2020 → clinical trials May 2020 → approved Dec 2020).
+Получаем: высокоэффективная вакцина (~95 % против симптоматической инфекции SARS-CoV-2 изначально, ~80 % против тяжёлых заболеваний даже при вариантах), быстрый цикл разработки (геном секвенирован 1 января 2020 → клинические испытания май 2020 → одобрена 1 декабря 2020).
 
-Parameters:
-- **Эффективность:** ~95 % prevention of symptomatic infection (original strain); wanes to ~70–80 % against Omicron without booster.
-- **Разработка время:** months instead of years compared to conventional vaccines. Platform reusable for any pathogen once infrastructure established.
-- **Безопасность:** no live virus involved → zero risk of vaccine-derived infection. Side effects generally mild (injection site pain, fatigue, headache lasting 1–3 days). Rare serious events: anaphylaxis (~5–10 per million doses), myocarditis (mainly young males, ~10–50 per million doses for mRNA-1273).
-- **Хранение:** frozen -70 °C shelf life 6 months; thawed -20 °C stability 5 days; diluted at 2–8 °C use within 5–12 hours.
-- **Доза:** 30 µg (Pfizer) or 100 µg (Moderna) per 0.3 mL injection dose. Two shots spaced 3–4 weeks apart; booster every 6 months.
+Параметры:
+- **Эффективность:** ~95 % профилактика симптоматической инфекции (исходный штамм); падает до ~70–80 % против Omicron без бустера.
+- **Разработка:** месяцы вместо лет по сравнению с обычными вакцинами. Платформа переиспользуется для любого патогена после установления инфраструктуры.
+- **Безопасность:** нет живого вируса → нулевой риск вакцин-ассоциированных инфекций. Побочные эффекты в основном лёгкие (боль в месте инъекции, усталость, головная боль на 1–3 дня). Редкие серьёзные события: анафилаксия (~5–10 на миллион доз), миокардит (преимущественно у молодых мужчин, ~10–50 на миллион доз для mRNA-1273).
+- **Хранение:** заморозка при -70 °C срок годности 6 месяцев; после разморозки при -20 °C стабильность 5 дней; после разведения при 2–8 °C использовать в течение 5–12 часов.
+- **Доза:** 30 мкг (Pfizer) или 100 мкг (Moderna) на инъекцию объёмом 0,3 мл. Две дозы с интервалом 3–4 недели; бустер каждые 6 месяцев.
 
-Проверка: Phase III clinical trial with 30,000+ participants randomized to vaccine vs placebo. After second dose, monitor for symptomatic SARS-CoV-2 infection over 2 months. If vaccine group has ≤5% incidence while placebo group ≥50% → efficacy ≥90 %. Confirmed: both Pfizer and Moderna achieved ~95 % primary efficacy.
+Проверка: фаза III клинического испытания с более чем 30 000 участников, рандомизированных на вакцину vs плацебо. После второй дозы мониторинг симптоматической инфекции SARS-CoV-2 в течение 2 месяцев. Если в группе вакцины инцидентность ≤5 %, а в группе плацебо ≥50 % → эффективность ≥90 %. Подтверждено: Pfizer и Moderna достигли ~95 % первичной эффективности.
 
 ## Ссылки
 
-- [Вакцинация](вакцинация.md) — historical predecessor, same goal completely different mechanism
-- [Пенициллин](пенициллин.md) — both represent biopharmaceutical breakthroughs at vastly different technological levels
+- [Вакцинация](вакцинация.md) — исторический предшественник, та же цель, принципиально другой механизм
+- [Пенициллин](пенициллин.md) — оба представляют прорывы в биофармацевтике с существенно разными технологическими уровнями
 - [Критические узкие места](../проблемы/критические-узкие-места.md)
 
 ## См. также
 
 - [Обзор медицины](index.md)
-- [Барометр](../наука/барометр.md) — от эмпирических методов к точным количественным измерениям
+- [Барометр](../наука/барометр.md) — от эмпирических методов к количественным измерениям
