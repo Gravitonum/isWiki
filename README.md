@@ -7,9 +7,11 @@ Wiki-база технологий для попаданцев и прогрес
 ## Стек
 
 - [MkDocs](https://www.mkdocs.org/) 1.6 + [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) 9.5 — сборка сайта
-- FastAPI + asyncpg — API редактирования и модерации (`services/api`)
-- PostgreSQL 16 — база, Redis 7 — очередь задач воркера
-- Worker — merge правок и сборка сайта (`services/worker`)
+- FastAPI + asyncpg — API редактирования, модерации и RAG-поиска (`services/api`)
+- PostgreSQL 16 + pgvector — реляционная и векторная база знаний
+- Redis 7 — очередь задач воркера
+- Worker — merge правок, переиндексация RAG и сборка сайта (`services/worker`)
+- RAG («ИИ-советник попаданца») — гибридный семантический поиск и генерация ответов со ссылками на wiki
 - Caddy — reverse proxy и раздача статики
 - Docker Compose — локальный стенд и деплой (`deploy/`)
 - Markdown-файлы в `docs/`, Git — история правок и версионность
@@ -33,8 +35,8 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T a
 # 4. поправить права на volume (worker бежит под non-root)
 MSYS_NO_PATHCONV=1 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T -u root worker chown -R worker:worker /site /repo /previews
 
-# 5. наполнить индекс страниц и создать админа
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages; python -m scripts.seed_admin"
+# 5. наполнить индекс страниц, создать админа и векторизовать базу для RAG
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages; python -m scripts.seed_admin; python -m scripts.seed_rag_index"
 ```
 
 ### Адреса

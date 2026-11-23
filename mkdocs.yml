@@ -75,10 +75,12 @@ markdown_extensions:
 
 extra_css:
   - css/extra.css
+  - css/rag-chat.css
 
 extra_javascript:
   - js/extra.js
   - js/floating-edit-btn.js
+  - js/rag-chat.js
 
 extra:
   social:

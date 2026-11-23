@@ -15,7 +15,7 @@ from .config import get_settings
 from .db import SessionFactory, dispose_engine
 from .deps import limiter
 from .errors import register_error_handlers, problem
-from .routers import auth, pages, edits, moderation, preview, admin
+from .routers import auth, pages, edits, moderation, preview, admin, chat
 from .security import verify_session_token
 
 settings = get_settings()
@@ -103,6 +103,7 @@ def create_app() -> FastAPI:
     app.include_router(moderation.router, prefix="/api/v1")
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(preview.router, prefix="/api/v1")  # internal, но под тем же префиксом
+    app.include_router(chat.router, prefix="/api/v1")
 
     @app.get("/healthz", include_in_schema=False)
     async def healthz():

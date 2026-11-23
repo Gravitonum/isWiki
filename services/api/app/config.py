@@ -43,6 +43,19 @@ class Settings(BaseSettings):
     domain: str = "localhost:8080"
     preview_domain: str = "localhost:8081"
 
+    # RAG / LLM
+    rag_enabled: bool = True
+    llm_provider: str = "openai"
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_api_key: str = ""
+    llm_model: str = "gpt-4o-mini"
+    embedding_base_url: str = ""
+    embedding_api_key: str = ""
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 1536
+    rag_rate_limit_per_minute: int = 20
+    rag_top_k: int = 5
+
 
 @lru_cache
 def get_settings() -> Settings:

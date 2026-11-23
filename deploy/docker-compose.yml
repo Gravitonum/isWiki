@@ -95,10 +95,10 @@ services:
     # worker не публикует портов — наружу доступен только через api/caddy.
 
   # ──────────────────────────────────────────────────────────────────
-  # Postgres — users, pages, suggested_edits, moderator_actions, audit_log
+  # Postgres — users, pages, suggested_edits, moderator_actions, audit_log, page_chunks
   # ──────────────────────────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
