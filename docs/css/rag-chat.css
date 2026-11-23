@@ -1,0 +1,370 @@
+/* docs/css/rag-chat.css — стили виджета «ИИ-советник попаданца» */
+
+/* ── Плавающая кнопка вызова чата ── */
+.rag-chat-launcher {
+  position: fixed;
+  bottom: 74px;
+  right: 20px;
+  z-index: 9998;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+  color: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.4);
+  font-family: var(--md-text-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s;
+}
+
+.rag-chat-launcher:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(79, 70, 229, 0.5);
+}
+
+.rag-chat-launcher svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+/* ── Контейнер окна чата ── */
+.rag-chat-window {
+  position: fixed;
+  bottom: 80px;
+  right: 20px;
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  height: 580px;
+  max-height: calc(100vh - 100px);
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18), 0 2px 8px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: column;
+  z-index: 10000;
+  overflow: hidden;
+  font-family: var(--md-text-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(20px) scale(0.96);
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.rag-chat-window.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+/* ── Темная тема ── */
+[data-md-color-scheme="slate"] .rag-chat-window {
+  background: #1e2430;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Шапка чата ── */
+.rag-chat-header {
+  padding: 14px 18px;
+  background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top-left-radius: 16px;
+  border-top-right-radius: 16px;
+}
+
+.rag-chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rag-chat-header-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rag-chat-header-sub {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.rag-chat-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rag-chat-btn-icon {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  opacity: 0.8;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+
+.rag-chat-btn-icon:hover {
+  opacity: 1;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ── Список сообщений ── */
+.rag-chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rag-chat-msg {
+  display: flex;
+  flex-direction: column;
+  max-width: 90%;
+  font-size: 13.5px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.rag-chat-msg.user {
+  align-self: flex-end;
+  background: #4f46e5;
+  color: #ffffff;
+  padding: 10px 14px;
+  border-radius: 14px 14px 2px 14px;
+}
+
+.rag-chat-msg.assistant {
+  align-self: flex-start;
+  background: #f1f5f9;
+  color: #0f172a;
+  padding: 12px 14px;
+  border-radius: 14px 14px 14px 2px;
+  border: 1px solid #e2e8f0;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-msg.assistant {
+  background: #273142;
+  color: #f8fafc;
+  border: 1px solid #3b485d;
+}
+
+.rag-chat-msg a {
+  color: #3b82f6;
+  text-decoration: underline;
+  font-weight: 500;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-msg a {
+  color: #60a5fa;
+}
+
+.rag-chat-msg.user a {
+  color: #ffffff;
+}
+
+/* ── Чипсы-подсказки (Quick Prompts) ── */
+.rag-chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.rag-chat-chip {
+  font-size: 12px;
+  padding: 6px 10px;
+  background: #e2e8f0;
+  color: #334155;
+  border-radius: 12px;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.15s;
+}
+
+.rag-chat-chip:hover {
+  background: #cbd5e1;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-chip {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-chip:hover {
+  background: #475569;
+}
+
+/* ── Карточки первоисточников (Источники) ── */
+.rag-chat-sources {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  font-size: 11.5px;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-sources {
+  border-top-color: #475569;
+}
+
+.rag-chat-sources-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-sources-title {
+  color: #94a3b8;
+}
+
+.rag-chat-source-item {
+  display: inline-block;
+  margin: 2px 4px 2px 0;
+  padding: 2px 8px;
+  background: #e0e7ff;
+  color: #3730a3;
+  border-radius: 4px;
+  text-decoration: none !important;
+  font-size: 11px;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-source-item {
+  background: #312e81;
+  color: #c7d2fe;
+}
+
+/* ── Поле ввода ── */
+.rag-chat-input-area {
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-input-area {
+  background: #181d27;
+  border-top-color: #334155;
+}
+
+.rag-chat-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rag-chat-input {
+  flex: 1;
+  padding: 10px 14px;
+  font-size: 13.5px;
+  border-radius: 20px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s;
+}
+
+.rag-chat-input:focus {
+  border-color: #4f46e5;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-input {
+  background: #242c3d;
+  border-color: #3b485d;
+  color: #f8fafc;
+}
+
+[data-md-color-scheme="slate"] .rag-chat-input:focus {
+  border-color: #818cf8;
+}
+
+.rag-chat-send-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #4f46e5;
+  color: #ffffff;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, background-color 0.15s;
+}
+
+.rag-chat-send-btn:hover:not(:disabled) {
+  transform: scale(1.05);
+  background: #4338ca;
+}
+
+.rag-chat-send-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rag-chat-disclaimer {
+  font-size: 10.5px;
+  text-align: center;
+  color: #94a3b8;
+}
+
+/* ── Typing animation ── */
+.rag-typing-dots {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px 8px;
+}
+
+.rag-typing-dots span {
+  width: 6px;
+  height: 6px;
+  background: #64748b;
+  border-radius: 50%;
+  animation: ragBounce 1.4s infinite ease-in-out both;
+}
+
+.rag-typing-dots span:nth-child(1) { animation-delay: -0.32s; }
+.rag-typing-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes ragBounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
+}
+
+@media (max-width: 480px) {
+  .rag-chat-window {
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: 100vw;
+    max-height: 100vh;
+    border-radius: 0;
+  }
+}

@@ -26,6 +26,7 @@ from sqlalchemy import text, select, update
 from .config import get_settings
 from .db import SessionFactory
 from .merge import merge_edit, MergeConflict, BaseStale, current_head
+from .rag_indexer import reindex_page_chunks
 
 logging.basicConfig(
     level=getattr(logging, get_settings().log_level.upper(), logging.INFO),
@@ -209,6 +210,10 @@ async def worker_loop(stop: asyncio.Event) -> None:
                     session, edit_id=edit_id, merge_sha=merge_sha,
                     page_path=page_path, content_hash=content_hash,
                 )
+                try:
+                    await reindex_page_chunks(session, page_path=page_path, repo_path=repo)
+                except Exception as rex:
+                    log.warning("Ошибка переиндексации RAG для #%s: %s", edit_id, rex)
                 await session.commit()
             log.info("правка #%s опубликована", edit_id)
 

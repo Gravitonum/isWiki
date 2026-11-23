@@ -18,6 +18,15 @@ class Settings(BaseSettings):
     mkdocs_strict: bool = True
     log_level: str = "info"
 
+    # RAG
+    rag_enabled: bool = True
+    embedding_base_url: str = ""
+    embedding_api_key: str = ""
+    llm_base_url: str = "https://api.openai.com/v1"
+    llm_api_key: str = ""
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 1536
+
 
 @lru_cache
 def get_settings() -> Settings:

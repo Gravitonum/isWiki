@@ -97,7 +97,7 @@ services:
 
   # ─── Postgres (dev) ───
   postgres_dev:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
       - POSTGRES_DB=${POSTGRES_DB}
