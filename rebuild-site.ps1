@@ -1,12 +1,4 @@
-# rebuild-site.ps1 — пересобирает статику вики в dev-volume site_dev.
-#
-# Использование:  .\rebuild-site.ps1
-#
-# Dev-стенд раздаёт не docs/ напрямую, а готовую сборку из volume site_dev.
-# После правок в docs/ или mkdocs.yml нужно пересобрать сайт — этот скрипт
-# делает это одной командой. Стек должен быть запущен:
-#   docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d
-
+﻿# rebuild-site.ps1 - builds wiki static in volume site_dev
 $ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
@@ -14,19 +6,18 @@ $envFile = Join-Path $root "deploy/.env"
 $composeFile = Join-Path $root "deploy/docker-compose.dev.yml"
 
 if (-not (Test-Path $envFile)) {
-    Write-Host "Не найден deploy/.env." -ForegroundColor Red
-    Write-Host "Скопируйте:  cp deploy/.env.dev deploy/.env" -ForegroundColor Yellow
+    Write-Host "deploy/.env not found." -ForegroundColor Red
+    Write-Host "Run:  cp deploy/.env.dev deploy/.env" -ForegroundColor Yellow
     exit 1
 }
 
-Write-Host "Пересборка сайта в volume site_dev..." -ForegroundColor Green
+Write-Host "Rebuilding site in volume site_dev..." -ForegroundColor Green
 
-docker compose --env-file $envFile -f $composeFile exec -T worker sh -c 'cd /app; python -c "from app.main import build_site; build_site()"'
+docker compose --env-file $envFile -f $composeFile exec -T worker python -c "from app.main import build_site; build_site()"
 
 if ($LASTEXITCODE -ne 0) {
-    Write-Host "Пересборка не удалась. Проверьте, что стек запущен:" -ForegroundColor Red
-    Write-Host "  docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d" -ForegroundColor Yellow
+    Write-Host "Rebuild failed. Check docker stack: docker compose up -d" -ForegroundColor Red
     exit $LASTEXITCODE
 }
 
-Write-Host "Готово: http://localhost:8080/ — обновите страницу (Ctrl+F5)." -ForegroundColor Green
+Write-Host "Ready: http://localhost:8080/ (refresh with Ctrl+F5)." -ForegroundColor Green
