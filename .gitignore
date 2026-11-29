@@ -25,12 +25,10 @@ tools/testenc.py
 Thumbs.db
 Desktop.ini
 
-# Dev secrets (dev-стенд)
+# Dev secrets — коммитим только пример
 deploy/.env
-deploy/.env.local
+deploy/.env.*
+!deploy/.env.example
 
 # Docker volumes
 .docker/
-deploy/.env.dev
-deploy/.env.dev
-deploy/.env.dev
