@@ -120,7 +120,8 @@ class RagService:
         repo_path: Path,
     ) -> dict[str, int]:
         """Полная переиндексация всех страниц из docs/."""
-        stmt = select(Page)
+        # Черновики не индексируем — их чанки не должны попадать в выдачу.
+        stmt = select(Page).where(Page.is_draft == False)  # noqa: E712
         pages = list((await session.execute(stmt)).scalars().all())
 
         stats = {"total_pages": len(pages), "indexed_pages": 0, "total_chunks": 0}

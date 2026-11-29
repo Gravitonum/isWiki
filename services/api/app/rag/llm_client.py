@@ -152,8 +152,8 @@ class LlmClient:
             lines = c.content.splitlines()
             body_lines = [ln for ln in lines if not ln.startswith("[") and ln.strip()]
             preview_text = "\n".join(body_lines[:6])
+            yield f"**Раздел:** `{c.heading_path}`\n\n"
             if preview_text:
-                yield f"**Раздел:** `{c.heading_path}`\n\n"
                 yield f"{preview_text}\n\n"
 
         yield "---\n*Примечание: подключите `LLM_API_KEY` в конфигурации для включения генеративного синтеза ответов.*"

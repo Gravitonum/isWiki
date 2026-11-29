@@ -31,14 +31,19 @@ _STOPWORDS = frozenset(
 _WORD_RE = re.compile(r"[а-яё]+", re.IGNORECASE)
 
 
-def build_query_terms(query: str) -> list[str]:
-    """Возвращает значимые слова запроса (длиной ≥ 3, не стоп-слова), без повторов."""
+def build_query_terms(query: str, limit: int = 16) -> list[str]:
+    """Возвращает значимые слова запроса (длиной ≥ 3, не стоп-слова), без повторов.
+
+    Число терминов ограничено `limit` — защита от DoS (слишком длинный запрос
+    не должен порождать сотни условий в SQL).
+    """
     tokens = []
     for w in _WORD_RE.findall(query.lower()):
         if len(w) >= 3 and w not in _STOPWORDS:
             tokens.append(w)
     seen = set()
-    return [t for t in tokens if not (t in seen or seen.add(t))]
+    uniq = [t for t in tokens if not (t in seen or seen.add(t))]
+    return uniq[:limit]
 
 
 def build_fts_query(query: str) -> str:
@@ -81,7 +86,7 @@ async def hybrid_retrieve(
     # 2. Sparse (IDF-взвешенный полнотекстовый поиск по значимым словам)
     # Преобразуем вектор в строковый вид для pgvector: '[0.1, 0.2, ...]'
     vector_literal = "[" + ",".join(f"{x:.6f}" for x in query_vector) + "]"
-    terms = build_query_terms(query)
+    terms = build_query_terms(query)  # не более 16 терминов (см. build_query_terms)
 
     sql = text("""
         WITH terms AS (
@@ -110,10 +115,11 @@ async def hybrid_retrieve(
         ),
         title_bonus AS (
             SELECT c.id AS chunk_id, count(*)::float * 4.0 AS bonus
-            FROM page_chunks c
+            FROM sparse_scored s
+            JOIN page_chunks c ON c.id = s.chunk_id
             JOIN pages p ON p.id = c.page_id
             JOIN terms t
-              ON (p.slug ILIKE '%' || t.term || '%' OR p.title ILIKE '%' || t.term || '%')
+              ON to_tsvector('russian', p.title || ' ' || p.slug) @@ to_tsquery('russian', t.term)
             GROUP BY c.id
         ),
         scored AS (
@@ -138,7 +144,7 @@ async def hybrid_retrieve(
                 ROW_NUMBER() OVER (ORDER BY pp.score DESC) AS rank
             FROM per_page pp
             JOIN page_chunks c ON c.id = pp.chunk_id
-            JOIN pages p ON p.id = c.page_id
+            JOIN pages p ON p.id = c.page_id AND p.is_draft = false
             WHERE pp.rn <= 2
             ORDER BY pp.score DESC
             LIMIT 20
@@ -154,7 +160,7 @@ async def hybrid_retrieve(
                 c.content,
                 ROW_NUMBER() OVER (ORDER BY c.embedding <=> CAST(:vector_literal AS vector)) AS rank
             FROM page_chunks c
-            JOIN pages p ON p.id = c.page_id
+            JOIN pages p ON p.id = c.page_id AND p.is_draft = false
             WHERE :use_dense
             LIMIT 20
         ),

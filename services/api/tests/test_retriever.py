@@ -1,5 +1,5 @@
 """Тесты построения FTS-запроса для RAG-ретривера."""
-from app.rag.retriever import build_fts_query
+from app.rag.retriever import build_fts_query, build_query_terms
 
 
 def test_build_fts_query_drops_stopwords_and_joins_with_or():
@@ -18,3 +18,10 @@ def test_build_fts_query_empty_for_stopwords_only():
 
 def test_build_fts_query_empty_input():
     assert build_fts_query("") == ""
+
+
+def test_build_query_terms_capped():
+    letters = "абвгдежзиклмнопрстфхцчшщыэюя"
+    q = " ".join(f"слов{letters[i]}" for i in range(20))
+    assert len(build_query_terms(q)) == 16  # ограничение против DoS
+    assert len(build_query_terms(q, limit=5)) == 5
