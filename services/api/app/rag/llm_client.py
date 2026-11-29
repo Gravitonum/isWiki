@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 import logging
+import posixpath
+import re
 from typing import AsyncIterator, Sequence
 
 import httpx
@@ -10,6 +12,35 @@ import httpx
 from .retriever import RetrievedChunk
 
 log = logging.getLogger("iswiki.rag.llm")
+
+_MD_LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
+
+
+def rewrite_md_links(text: str, page_slug: str) -> str:
+    """Переписывает относительные `.md`-ссылки контента в абсолютные URL вики.
+
+    В чанках встречаются ссылки вида `[Брожение](брожение.md)` и
+    `[X](../проблемы/ю.md)`. В чате они рендерятся как есть и ломаются
+    (браузер разрешает их относительно текущей страницы, да ещё с `.md`).
+    Разрешаем ссылку относительно каталога статьи и убираем `.md`
+    (MkDocs, use_directory_urls).
+    """
+    base = posixpath.dirname(page_slug.strip("/"))
+
+    def repl(m: "re.Match[str]") -> str:
+        label, href = m.group(1), m.group(2)
+        if not href.endswith(".md") or href.startswith(("http://", "https://", "#", "mailto:")):
+            return m.group(0)
+        target = href[:-3]
+        if target.startswith("/"):
+            resolved = posixpath.normpath(target)
+        elif base:
+            resolved = posixpath.normpath(posixpath.join(base, target))
+        else:
+            resolved = posixpath.normpath(target)
+        return f"[{label}](/{resolved.strip('/')}/)"
+
+    return _MD_LINK_RE.sub(repl, text)
 
 SYSTEM_PROMPT_TEMPLATE = """Ты — «Советник попаданца», экспертный ИИ-ассистент по технологиям выживания и прогрессорства энциклопедии «Мир наизнанку».
 Твоя задача — помогать пользователю проектировать технологические цепочки, анализировать зависимости и избегать типичных ошибок.
@@ -154,6 +185,6 @@ class LlmClient:
             preview_text = "\n".join(body_lines[:6])
             yield f"**Раздел:** `{c.heading_path}`\n\n"
             if preview_text:
-                yield f"{preview_text}\n\n"
+                yield f"{rewrite_md_links(preview_text, c.page_slug)}\n\n"
 
         yield "---\n*Примечание: подключите `LLM_API_KEY` в конфигурации для включения генеративного синтеза ответов.*"
