@@ -13,6 +13,14 @@
 
   var messagesHistory = [];
   var isStreaming = false;
+  var authState = null; // null | 'authed' | 'anon'
+
+  // Проверка авторизации: true при валидной сессии, иначе false.
+  function checkAuth() {
+    return fetch('/api/v1/auth/me', { credentials: 'include' })
+      .then(function (r) { return r.ok; })
+      .catch(function () { return false; });
+  }
 
   // Простой markdown-парсер для форматирования ответов
   function renderMarkdown(md) {
@@ -97,13 +105,15 @@
       var isOpen = windowEl.classList.contains('open');
       if (isOpen) {
         windowEl.classList.remove('open');
-      } else {
-        windowEl.classList.add('open');
-        inputEl.focus();
-        if (messagesHistory.length === 0) {
-          showWelcomeMessage();
-        }
+        return;
       }
+      windowEl.classList.add('open');
+      // Проверяем авторизацию при каждом открытии (в т.ч. вход в другой вкладке).
+      checkAuth().then(function (authed) {
+        authState = authed ? 'authed' : 'anon';
+        if (authed) setAuthedUI();
+        else renderAuthGate();
+      });
     }
 
     launcher.addEventListener('click', toggleChat);
@@ -146,6 +156,29 @@
       scrollToBottom();
     }
 
+    // Экран для неавторизованных: приглашение войти вместо чата.
+    function renderAuthGate() {
+      messagesEl.innerHTML = '';
+      var gate = document.createElement('div');
+      gate.className = 'rag-chat-msg assistant';
+      var next = encodeURIComponent(window.location.pathname);
+      gate.innerHTML =
+        '<div><strong>Нужна авторизация.</strong></div>' +
+        '<div style="margin-top:6px;">Советник доступен только авторизованным пользователям. Войдите, чтобы получать ответы.</div>' +
+        '<div style="margin-top:10px;"><a class="rag-chat-login-btn" href="/ui/auth.html?next=' + next + '">Войти</a></div>';
+      messagesEl.appendChild(gate);
+      inputEl.disabled = true;
+      sendBtn.disabled = true;
+      scrollToBottom();
+    }
+
+    // Возвращаем активный ввод авторизованному пользователю.
+    function setAuthedUI() {
+      inputEl.disabled = false;
+      sendBtn.disabled = false;
+      if (messagesHistory.length === 0) showWelcomeMessage();
+    }
+
     async function handleSend() {
       var text = inputEl.value.trim();
       if (!text || isStreaming) return;
@@ -186,6 +219,7 @@
       try {
         var response = await fetch(API_CHAT_URL, {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
           },
