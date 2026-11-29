@@ -122,6 +122,7 @@
     });
 
     clearBtn.addEventListener('click', function () {
+      if (authState !== 'authed') return; // аноним не должен сбрасывать экран авторизации
       messagesHistory = [];
       messagesEl.innerHTML = '';
       showWelcomeMessage();
@@ -176,7 +177,10 @@
     function setAuthedUI() {
       inputEl.disabled = false;
       sendBtn.disabled = false;
-      if (messagesHistory.length === 0) showWelcomeMessage();
+      if (messagesHistory.length === 0) {
+        messagesEl.innerHTML = ''; // убираем экран авторизации, если он был
+        showWelcomeMessage();
+      }
     }
 
     async function handleSend() {
