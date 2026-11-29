@@ -63,4 +63,5 @@ def _user_dict(user) -> dict:
         "trust_level": user.trust_level,
         "roles": [r.code for r in user.roles],
         "status": user.status,
+        "token_version": user.token_version,
     }

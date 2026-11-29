@@ -20,24 +20,22 @@ Wiki-база технологий для попаданцев и прогрес
 ## Локальный запуск
 
 Проект поднимается в Docker Compose: Caddy + API + worker + Postgres + Redis.
-Полная инструкция — [deploy/README-dev.md](deploy/README-dev.md).
+**Полная пошаговая инструкция (macOS / Linux / Windows) — [deploy/README-dev.md](deploy/README-dev.md).**
 
-```powershell
-# 1. скопировать dev-окружение (один раз)
+Коротко (macOS/Linux, из корня репозитория):
+
+```bash
 cp deploy/.env.dev deploy/.env
-
-# 2. поднять стек (первый раз — соберёт образы)
 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d --build
-
-# 3. дождаться healthy и применить миграции
 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; PYTHONPATH=/app python -m alembic upgrade head"
-
-# 4. поправить права на volume (worker бежит под non-root)
-MSYS_NO_PATHCONV=1 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T -u root worker chown -R worker:worker /site /repo /previews
-
-# 5. наполнить индекс страниц, создать админа и векторизовать базу для RAG
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages; python -m scripts.seed_admin; python -m scripts.seed_rag_index"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_admin"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_rag_index"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T worker sh -c "cd /app; python -c \"from app.main import build_site; build_site()\""
 ```
+
+> Worker в dev работает под `root` (нужно для bind-mount на macOS/Windows);
+> отдельный `chown` не требуется. В прод-образе worker — non-root.
 
 ### Адреса
 

@@ -57,7 +57,9 @@ http://localhost:8081 {
 			uri /api/v1/internal/preview/verify
 			copy_headers X-Preview-Jti
 		}
-		root * /srv/previews
+		rewrite * /{http.request.header.X-Preview-Jti}{uri}
+
+			root * /srv/previews
 		file_server
 	}
 

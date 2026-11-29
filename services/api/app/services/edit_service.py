@@ -61,21 +61,27 @@ async def submit_new_page(session: AsyncSession, *, author, body: NewPageIn) -> 
     if ban:
         raise problem(403, "Forbidden", "account banned")
 
-    # slug/path не должны конфликтовать
-    if await page_repo.get_by_slug(session, body.slug):
+    # slug/path не должны конфликтовать. Черновик (is_draft) с тем же slug
+    # переиспользуем, если по нему нет активной правки — иначе отклонённый
+    # черновик навсегда резервировал бы slug (squatting).
+    existing = await page_repo.get_by_slug(session, body.slug, include_draft=True)
+    if existing and not existing.is_draft:
         raise problem(409, "Slug Taken", "slug already exists")
-    # (проверку pending-новых со тем же slug см. vision §6.3; упрощённо — через
-    #  таблицу pages; при MVP достаточно проверки выше)
+    if existing and await page_repo.has_active_edit(session, existing.id):
+        raise problem(409, "Pending Edit Exists",
+                      "this slug already has an active proposal")
 
-    # создаём «фантомную» page-запись? нет: для new_page сначала создаём
-    # suggested_edit с is_new_page=True, а page создаст worker при approve.
-    # Здесь создаём минимальную «placeholder» page-запись в статусе pending через
-    # отдельную таблицу draft_pages (опц.). Для простоты — используем
-    # ту же pages, но с last_commit=None и пометкой в suggested_edits.
-    page = await page_repo.create_draft_page(
-        session, slug=body.slug, path=body.path, title=body.title,
-        nav_path=body.nav_path,
-    )
+    if existing:
+        page = existing
+        page.title = body.title
+        page.nav_path = body.nav_path
+    else:
+        # создаём черновик страницы (is_draft=True): он не виден публично, пока
+        # модератор не одобрит правку и воркер не выставит is_draft=false.
+        page = await page_repo.create_draft_page(
+            session, slug=body.slug, path=body.path, title=body.title,
+            nav_path=body.nav_path,
+        )
     edit = await edit_repo.create_edit(
         session,
         page=page,

@@ -48,6 +48,7 @@ services:
       - PREVIEW_ROOT=/previews
       - STORAGE_PATH=/storage
       - LOG_LEVEL=${LOG_LEVEL}
+      - REDIS_URL=redis://redis_dev:6379/0
     volumes:
       # bind-mount репозитория: docs/ редактируется на хосте и сразу виден в контейнере
       - ${REPO_HOST_PATH}:/repo
@@ -76,6 +77,9 @@ services:
       context: ../services/worker
       dockerfile: Dockerfile.dev
     restart: unless-stopped
+    # dev-only: root, чтобы писать в bind-mount /repo на macOS/Windows
+    # (в прод-образе worker остаётся non-root).
+    user: root
     env_file: .env
     environment:
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres_dev:5432/${POSTGRES_DB}

@@ -1,151 +1,270 @@
-# deploy/README-dev.md — dev-стенд на Windows (Docker Compose)
+# isWiki — локальный dev-стенд (Docker Compose)
 
-## Быстрый старт (с нуля)
+Полный стенд: **Caddy** (сайт + reverse proxy) + **API** (FastAPI) + **worker**
+(merge правок, сборка MkDocs, RAG-индексация) + **PostgreSQL/pgvector** + **Redis**.
+Всё поднимается одной командой, без установки Python/Node на хост.
 
-```powershell
-# 1. скопировать dev-окружение
+> Стек рассчитан на Docker Desktop / Docker Engine 24+ и Compose v2.20+.
+> Проверено на macOS (Apple Silicon) и Linux; на Windows — через PowerShell (см. ниже).
+
+---
+
+## 1. Требования
+
+- Docker Desktop (или Docker Engine) с работающим демоном.
+- `docker compose` v2.20+ (`docker compose version`).
+- Свободные порты: **8080, 8443, 8000, 5433, 6380**.
+- ~2–4 ГБ свободного места (образы + тома).
+- Доступ в интернет для первой сборки (образы и PyPI).
+
+Проверка:
+
+```bash
+docker --version
+docker compose version
+```
+
+---
+
+## 2. Быстрый старт (macOS / Linux, bash / zsh)
+
+Выполнять из корня репозитория:
+
+```bash
+cd /path/to/isWiki
+```
+
+### 2.1. Создать `.env`
+
+```bash
 cp deploy/.env.dev deploy/.env
+```
 
-# 2. поднять стек (первый раз — соберёт образы)
+`.env` в `.gitignore`. В нём уже есть dev-секреты, `REDIS_URL`, `DOCS_ENABLED=true`,
+`REPO_HOST_PATH=..`.
+
+> Если `.env` уже есть и вы меняли `.env.dev` — пересоздайте его и перезапустите
+> api/worker (см. §7).
+
+### 2.2. Поднять стек
+
+```bash
 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d --build
-
-# 3. дождаться healthy и применить миграции
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; PYTHONPATH=/app python -m alembic upgrade head"
-
-# 4. поправить права на volume (worker бежит под non-root)
-#    ВАЖНО: в Git Bash отключить трансформацию путей
-MSYS_NO_PATHCONV=1 docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T -u root worker chown -R worker:worker /site /repo /previews
-
-# 5. наполнить индекс страниц (127 статей из docs/)
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages"
-
-# 6. создать админа (admin@example.com / admin)
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_admin"
-
-# 7. собрать сайт
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T worker sh -c "cd /app; python -c \"from app.main import build_site; build_site()\""
 ```
 
-## Пересборка
+Первая сборка скачивает `python:3.12-slim`, `caddy:2.8-alpine`,
+`pgvector/pgvector:pg16`, `redis:7-alpine` и ставит зависимости — это 2–5 минут.
 
-После правок контента (`docs/`, `mkdocs.yml`) пересоберите статику в volume `site_dev`:
+Дождаться `healthy`:
 
-```powershell
-.\rebuild-site.ps1
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml ps
 ```
 
-После правок Python-кода или Dockerfile пересоберите образы и контейнеры:
+### 2.3. Применить миграции БД
 
-```powershell
-.\rebuild-docker.ps1            # только контейнеры
-.\rebuild-docker.ps1 -WithSite  # контейнеры + статику
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api \
+  sh -c "cd /app; PYTHONPATH=/app python -m alembic upgrade head"
 ```
 
-## Что где слушает
+Ожидаемо: `0005_audit_hash_chain (head)`.
+
+### 2.4. Наполнить БД и индекс
+
+```bash
+# страницы из docs/ (idempotent)
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api \
+  sh -c "cd /app; python -m scripts.seed_pages"
+
+# bootstrap-админ (admin@example.com / admin)
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api \
+  sh -c "cd /app; python -m scripts.seed_admin"
+
+# векторный индекс RAG (может занять ~1 минуту)
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api \
+  sh -c "cd /app; python -m scripts.seed_rag_index"
+```
+
+### 2.5. Собрать сайт в volume `site_dev`
+
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T worker \
+  sh -c "cd /app; python -c \"from app.main import build_site; build_site()\""
+```
+
+Без этого шага Caddy отдаёт 404, пока воркер не соберёт сайт (или пока не будет
+одобрена первая правка).
+
+### 2.6. Проверка
+
+```bash
+curl -s http://localhost:8000/healthz; echo          # {"status":"ok"}
+curl -sI http://localhost:8080/ | head -1             # HTTP/1.1 200 OK
+curl -sI http://localhost:8000/api/docs | head -1     # HTTP/1.1 200 OK
+curl -s -o /dev/null -w "%{http_code}\n" \
+  -X POST http://localhost:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"admin@example.com","password":"admin"}'   # 200
+```
+
+Готово. Открывайте <http://localhost:8080/>.
+
+---
+
+## 3. Что где слушает
 
 | Порт | Сервис | Назначение |
 |---|---|---|
-| 8080 | Caddy | основной сайт + API (`/api/v1/...`) |
-| 8000 | api (прямой) | для отладки, минуя Caddy |
-| 5433 | Postgres | localhost:5433 (наружу), в контейнере 5432 |
-| 6380 | Redis | localhost:6380 |
+| 8080 | Caddy | сайт + `/api/*` + `/ui/*` + `/edit/*` + `/moderation/*` |
+| 8443 | Caddy | HTTPS (dev, self-signed) |
+| 8000 | API | прямой доступ к API (отладка, Swagger) |
+| 5433 | Postgres | наружу (в контейнере 5432) |
+| 6380 | Redis | наружу (в контейнере 6379) |
 
-## Эндпоинты для проверки
+### Endpoints
 
-- `http://localhost:8080/` — сайт ( MkDocs )
-- `http://localhost:8080/ui/auth.html` — UI логина/регистрации (минимальный, на чистом JS)
-- `http://localhost:8000/healthz` — liveness
-- `http://localhost:8000/api/v1/openapi.json` — OpenAPI-схема
-- `http://localhost:8000/api/docs` — Swagger UI
+- <http://localhost:8080/> — сайт
+- <http://localhost:8080/ui/auth.html> — логин/регистрация
+- <http://localhost:8080/ui/moderation.html> — модерация (роль moderator/admin)
+- <http://localhost:8080/ui/edit/<slug>> — редактор (например, `энергия/водяное-колесо`)
+- <http://localhost:8000/healthz> — liveness
+- <http://localhost:8000/readyz> — readiness
+- <http://localhost:8000/api/docs> — Swagger UI (только при `DOCS_ENABLED=true`)
+- <http://localhost:8000/api/v1/openapi.json> — OpenAPI
 
-## UI логина/регистрации
+Тестовый админ: **admin@example.com / admin**.
 
-Открыть в браузере: <http://localhost:8080/ui/auth.html>
+---
 
-- **Вход**: email + пароль → сессия (cookie `session`, httpOnly)
-- **Регистрация**: email + ник (3–32 символа) + пароль (мин. 8) + чекбокс согласия
-  → создаётся аккаунт с ролью `author` + автоматический вход
-- **Выход**: ссылка «Выйти» в правом нижнем углу
-- **Переход в модерацию**: после входа модератором появляется ссылка «Модерация →»
+## 4. Windows (PowerShell)
 
-Тестовый админ (создан сидом):
+Те же шаги, но:
 
+```powershell
+Copy-Item deploy/.env.dev deploy/.env
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; PYTHONPATH=/app python -m alembic upgrade head"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_pages"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_admin"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T api sh -c "cd /app; python -m scripts.seed_rag_index"
+docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml exec -T worker sh -c "cd /app; python -c `"from app.main import build_site; build_site()`""
 ```
-email:    admin@example.com
-password: admin
-```
 
-## UI модерации
+Если Git Bash ругается на пути — добавляйте `MSYS_NO_PATHCONV=1` перед `docker compose`.
 
-Открыть: <http://localhost:8080/ui/moderation.html>
+---
 
-Требует роль `moderator` или `admin`. Возможности:
+## 5. Как это устроено (кратко)
 
-- **Табы**: В очереди / Одобрено / Отклонено / Публикуется — со счётчиками
-- **Карточки правок**: страница, автор, время, `+/-` строк
-- **Drawer (справа)**: unified diff с подсветкой, комментарий модератора
-- **Действия**:
-  - `✓ Одобрить` → `POST /moderation/edits/{id}/approve` (status → `merging`, воркер подхватит)
-  - `✕ Отклонить` → `POST /moderation/edits/{id}/reject` (комментарий обязателен)
-  - `Отклонить и забанить` → reject + бан автора одной операцией
-- **Автообновление** очереди каждые 10 с (если drawer закрыт)
+- **Caddy** (`deploy/caddy/Caddyfile.dev`) — статика из `site_dev`, reverse proxy для API/UI.
+- **API** (`services/api`) — FastAPI, порт 8000, `--reload`, код монтируется с хоста.
+- **worker** (`services/worker`) — polling `suggested_edits`, merge через `git worktree`,
+  `mkdocs build --strict`, деплой в `site_dev`, переиндексация RAG.
+- **Postgres** (`postgres_dev`) — users/pages/edits/audit/chunks.
+- **Redis** (`redis_dev`) — общий rate-limit storage (`REDIS_URL`).
 
-Примечание: worker в dev-режиме бежит в polling-цикле, забирает правки из
-`suggested_edits` (status='pending'), делает merge через `git worktree`, собирает
-`mkdocs build --strict`, деплоит в `/site/` и помечает правку `approved`. См.
-`page-editing-pipeline.md` §4–7.
+Тома: `pgdata_dev`, `site_dev`, `previews_dev`, `storage_dev`, `caddy_data_dev`, `caddy_config_dev`.
+Код и `docs/` монтируются с хоста (`REPO_HOST_PATH=..`).
 
-## UI редактора страницы
+> **Важно:** `REPO_HOST_PATH=..` — это ваш рабочий репозиторий. Worker при merge
+> делает в нём коммиты. Для изоляции укажите в `.env` путь к отдельному клону.
 
-Открыть: <http://localhost:8080/ui/edit/<slug>>
+> Worker в dev запускается под `root` (`user: root` в `docker-compose.dev.yml`),
+> чтобы писать в bind-mount на macOS/Windows. В прод-образе worker — non-root.
 
-где `<slug>` — путь страницы без `docs/` и `.md` (например, `index` или `энергия/водяное-колесо`).
-Например: <http://localhost:8080/ui/edit/энергия/водяное-колесо>
+---
 
-Возможности:
-
-- **Split-screen**: слева textarea с Markdown, справа live preview (marked + DOMPurify + highlight.js)
-- **Подсветка кода** в блоках ` ``` ` (через highlight.js)
-- **Счётчики**: символы/строки в редакторе, размер HTML в превью
-- **Кнопка «Нет изменений»** — неактивна, пока текст не изменён
-- **Комментарий** к правке (необязательно)
-- **Отправка** → `POST /pages/{slug}/draft` → правка в очереди модерации → редирект на `/ui/moderation.html`
-
-Кнопка «✎ Редактировать» добавлена на каждую страницу сайта (через `docs/js/floating-edit-btn.js`,
-подключён в `mkdocs.yml`) — плавающая в правом нижнем углу, ведёт на `/ui/edit/<slug>`. После
-изменения `mkdocs.yml` нужно пересобрать сайт (worker подхватит при следующем approve или вручную).
-
-## Полезные команды
+## 6. Полезные команды
 
 ```bash
-# логи сервиса
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml logs -f api
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml logs -f worker
+# короткие алиасы (в zsh НЕ используйте имя dc — это калькулятор)
+dcw() { docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml "$@"; }
 
-# hot-reload: uvicorn --reload следит за services/api/app/ (bind-mount)
-# worker: правки в services/worker/app/ подхватываются при restart worker
-
-# полный сброс dev-стенда (осторожно: удалит БД)
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml down -v
-
-# пересборка образа api после изменения pyproject.toml
-docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml build api && docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml up -d api
+dcw ps
+dcw logs -f api worker caddy
+dcw restart worker
+dcw up -d --force-recreate api worker
+dcw down            # остановить, тома сохранить
+dcw down -v         # остановить + удалить тома (БД/сайт/previews)
 ```
 
-## Известные особенности Windows / Git Bash
+Пересборка после правок Python/Dockerfile:
 
-1. **MSYS path conversion**: `/site` в `docker exec` превращается в `C:/Program Files/Git/site` →
-   всегда префикс `MSYS_NO_PATHCONV=1` для команд с абсолютными путями.
-2. **chown на volume**: worker бежит под uid 10001, volume создаётся root'ом. После `down -v` /
-   первого `up` нужно разово сделать `chown -R worker:worker /site /repo /previews` (см. шаг 4).
-3. **`os.replace` на Windows**: не работает между директориями на разных volume → в `build_site()`
-   используется перенос содержимого (не самой директории).
-4. **email-validator**: `admin@iswiki.local` отвергается (`.local` — special-use). Используйте
-   `admin@example.com` (RFC 2606) или отключите `email-validator` на время dev.
+```bash
+dcw up -d --build
+```
 
-## Что ещё не реализовано (TODO)
+Пересборка только сайта после правок `docs/`/`mkdocs.yml`:
 
-- `services/worker/app/merge.py` — merge-логика approve (см. `page-editing-pipeline.md` §5)
-- SMTP-провайдер для password-reset и уведомлений (заглушка)
-- CAPTCHA / rate-limit на регистрацию (slowapi подключён, нужно добавить декораторы)
-- CLI для approve из dev (можно через `curl` + cookie или Swagger UI)
+```bash
+dcw exec -T worker sh -c "cd /app; python -c \"from app.main import build_site; build_site()\""
+```
+
+---
+
+## 7. Типовые проблемы
+
+### `chown: ... Permission denied` на `/repo`
+Это нормально для macOS/Windows: bind-mount нельзя `chown`. Шаг не нужен —
+worker в dev уже `root`. Если запускаете на Linux без `user: root`, выполните:
+```bash
+dcw exec -T -u root worker chown -R worker:worker /site /repo /previews
+```
+
+### `zsh: no such file or directory: docker compose ...`
+В zsh переменная с пробелами не разбивается на слова. Используйте функцию `dcw`
+(§6) или массив:
+```bash
+DC=(docker compose --env-file deploy/.env -f deploy/docker-compose.dev.yml)
+"${DC[@]}" ps
+```
+
+### `Fatal error: cannot open file: exec`
+Вы вызвали системный `dc` (калькулятор) вместо функции. Переименуйте функцию
+(например, `dcw`) и определяйте её в том же шелле.
+
+### Сайт отдаёт 404
+Соберите сайт (шаг 2.5). До первой сборки `site_dev` пуст.
+
+### `/api/docs` → 404
+`.env` устарел (нет `DOCS_ENABLED=true`). Пересоздайте и перезапустите api:
+```bash
+cp deploy/.env.dev deploy/.env
+dcw up -d --force-recreate api
+```
+
+### Worker: `detected dubious ownership in repository at '/repo'`
+Приложение само добавляет `safe.directory` на старте. Если ошибка осталась:
+```bash
+dcw exec -T worker git config --global --add safe.directory /repo
+dcw restart worker
+```
+
+### Порты заняты
+Проверьте `lsof -i :8080 -i :8000 -i :5433 -i :6380` и освободите их, либо
+поменяйте маппинг в `docker-compose.dev.yml`.
+
+### RAG отвечает заглушкой
+Без `LLM_API_KEY`/`EMBEDDING_API_KEY` используются pseudo-эмбеддинги и fallback-
+сводка. Для реального LLM заполните ключи в `.env` и перезапустите api/worker.
+
+### `mkdocs build --strict` падает
+В docs есть битые ссылки/якоря. Проверьте локально:
+```bash
+.venv/bin/python tools/checklinks3.py
+```
+(или запустите `mkdocs build --strict` в контейнере и читайте вывод).
+
+---
+
+## 8. Безопасность (dev-дефолты)
+
+- Дефолтные секреты в `.env.dev` — **только для локальной разработки**. Не
+  используйте их в проде.
+- API при старте падает, если `SERVER_SECRET` / `PREVIEW_TOKEN_SECRET` /
+  `SESSION_SECRET` пустые или дефолтные (`dev-secret`, `change-me`, ...).
+- `ADMIN_PASSWORD=admin` — для dev; в проде задайте сильный пароль.
+- Swagger включён только при `DOCS_ENABLED=true` (в dev — да, в проде — нет).
+- Аудит (`audit_log`, `moderator_actions`) защищён hash-цепочкой; проверить:
+  `curl -s http://localhost:8000/api/v1/admin/audit/verify` (нужна сессия админа).

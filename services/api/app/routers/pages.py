@@ -44,7 +44,7 @@ async def create_page(body: PageCreateIn,
     from ..models import Page
     from ..schemas.common import paginate  # noqa: F401
     import hashlib
-    existing = await page_repo.get_by_slug(session, body.slug)
+    existing = await page_repo.get_by_slug(session, body.slug, include_draft=True)
     if existing:
         raise problem(409, "Slug Taken", "slug already exists")
     p = Page(slug=body.slug, path=body.path, title=body.title,

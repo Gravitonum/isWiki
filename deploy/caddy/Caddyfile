@@ -69,7 +69,9 @@
 		}
 
 		# если auth прошёл — отдаём артефакт
-		root * /srv/previews
+		rewrite * /{http.request.header.X-Preview-Jti}{uri}
+
+			root * /srv/previews
 		file_server
 	}
 

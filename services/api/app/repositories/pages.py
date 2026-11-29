@@ -7,10 +7,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..models import Page, SuggestedEdit
 
 
-async def get_by_slug(session: AsyncSession, slug: str) -> Page | None:
-    return (await session.execute(
-        select(Page).where(Page.slug == slug)
-    )).scalar_one_or_none()
+async def get_by_slug(session: AsyncSession, slug: str,
+                      *, include_draft: bool = False) -> Page | None:
+    stmt = select(Page).where(Page.slug == slug)
+    if not include_draft:
+        stmt = stmt.where(Page.is_draft.is_(False))
+    return (await session.execute(stmt)).scalar_one_or_none()
 
 
 async def get_by_id(session: AsyncSession, page_id: int) -> Page | None:
@@ -19,10 +21,28 @@ async def get_by_id(session: AsyncSession, page_id: int) -> Page | None:
     )).scalar_one_or_none()
 
 
+async def create_draft_page(session: AsyncSession, *, slug: str, path: str,
+                            title: str, nav_path: str | None) -> Page:
+    """Создаёт невидимый публично черновик страницы (is_draft=True).
+
+    Страница станет видимой только после одобрения правки воркером
+    (finalize_approved выставит is_draft=false).
+    """
+    page = Page(
+        slug=slug, path=path, title=title, nav_path=nav_path,
+        last_commit=None, last_edited_by=None, content_hash=None,
+        is_draft=True,
+    )
+    session.add(page)
+    await session.flush()
+    return page
+
+
 async def list_pages(session: AsyncSession, *, q: str | None,
                      offset: int, limit: int) -> tuple[list[Page], int]:
-    stmt = select(Page)
-    count_stmt = select(func.count()).select_from(Page)
+    stmt = select(Page).where(Page.is_draft.is_(False))
+    count_stmt = select(func.count()).select_from(Page).where(
+        Page.is_draft.is_(False))
     if q:
         like = f"%{q.lower()}%"
         cond = or_(Page.slug.ilike(like), Page.title.ilike(like))
@@ -39,6 +59,15 @@ async def has_pending_from_author(session: AsyncSession, page_id: int, author_id
         SuggestedEdit.page_id == page_id,
         SuggestedEdit.author_id == author_id,
         SuggestedEdit.status == "pending",
+    )
+    return (await session.execute(stmt)).scalar_one() > 0
+
+
+async def has_active_edit(session: AsyncSession, page_id: int) -> bool:
+    """Есть ли по странице активная (pending/merging) правка любого автора."""
+    stmt = select(func.count()).select_from(SuggestedEdit).where(
+        SuggestedEdit.page_id == page_id,
+        SuggestedEdit.status.in_(("pending", "merging")),
     )
     return (await session.execute(stmt)).scalar_one() > 0
 

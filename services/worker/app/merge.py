@@ -83,6 +83,10 @@ def merge_edit(*, page_path: str, proposed_md: str,
     try:
         # 2. записать файл
         target = wt / page_path
+        # defense-in-depth: путь обязан оставаться внутри docs/ (см. TM-008)
+        docs_root = (wt / "docs").resolve()
+        if not target.resolve().is_relative_to(docs_root):
+            raise MergeConflict(output=f"path escapes docs/: {page_path}")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(proposed_md, encoding="utf-8")
 

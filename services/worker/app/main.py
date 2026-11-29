@@ -1,7 +1,7 @@
 """worker/main.py — dev-режим worker'а (см. page-editing-pipeline.md).
 
 Задачи:
-  - polling очереди suggested_edits (status='merging' или 'pending' для trust>=2)
+  - polling очереди suggested_edits (только одобренные модератором: status='merging')
   - merge правки в git (merge.py)
   - mkdocs build --strict + деплой в site/
   - finalize: UPDATE suggested_edits SET status='approved', merge_commit=...
@@ -82,13 +82,19 @@ def build_site() -> Path:
 
 # ─── claim правки ─────────────────────────────────────────────────────
 async def claim_one(session) -> dict | None:
-    """Берёт одну правку в работу. Возвращает dict с полями или None."""
+    """Берёт одну правку в работу. Возвращает dict с полями или None.
+
+    Берём ТОЛЬКО одобренные модератором правки (status='merging' с заполненным
+    reviewed_by). Правки в статусе 'pending' воркер не трогает — иначе
+    модерация обходится и любой автор публикует произвольный контент.
+    """
     async with session.begin():
         row = (await session.execute(text("""
             SELECT id, page_id, author_id, base_commit, proposed_md,
                    is_new_page, status
               FROM suggested_edits
-             WHERE status = 'pending'
+             WHERE status = 'merging'
+               AND reviewed_by IS NOT NULL
              ORDER BY created_at
              LIMIT 1
              FOR UPDATE SKIP LOCKED
@@ -96,11 +102,11 @@ async def claim_one(session) -> dict | None:
         if not row:
             return None
         edit_id = row["id"]
-        # помечаем «взят в работу»
+        # уже merging; обновляем updated_at, чтобы janitor не вернул в pending
         await session.execute(text("""
             UPDATE suggested_edits
                SET status = 'merging', updated_at = now()
-             WHERE id = :id AND status = 'pending'
+             WHERE id = :id AND status = 'merging'
         """), {"id": edit_id})
     return dict(row)
 
@@ -122,19 +128,16 @@ async def finalize_approved(session, *, edit_id: int, merge_sha: str,
         UPDATE pages
            SET last_commit = :sha,
                last_edited_at = now(),
-               content_hash = :hash
+               content_hash = :hash,
+               is_draft = false
          WHERE path = :path
     """), {"sha": merge_sha, "hash": content_hash, "path": page_path})
 
-    # аудит (moderator_actions) — APPROVE от имени воркера (actor=система)
-    await session.execute(text("""
-        INSERT INTO moderator_actions (moderator_id, action, target_type, target_id, reason, meta)
-        VALUES (1, 'approve', 'edit', :id, 'auto-approved by worker', '{}')
-    """), {"id": edit_id})
-
+    # аудит: воркер — системный актор (actor_id=NULL), не приписываем
+    # автопубликацию конкретному модератору (ранее стоял hardcoded moderator_id=1).
     await session.execute(text("""
         INSERT INTO audit_log (actor_id, action, target, detail)
-        VALUES (NULL, 'edit.approved_by_worker', :target, :detail)
+        VALUES (NULL, 'edit.auto_approved_by_worker', :target, :detail)
     """), {
         "target": str(edit_id),
         "detail": '{"merge_commit": "' + merge_sha + '"}',
@@ -211,7 +214,9 @@ async def worker_loop(stop: asyncio.Event) -> None:
                     page_path=page_path, content_hash=content_hash,
                 )
                 try:
-                    await reindex_page_chunks(session, page_path=page_path, repo_path=repo)
+                    await reindex_page_chunks(
+                        session, page_path=page_path,
+                        repo_path=Path(get_settings().repo_path))
                 except Exception as rex:
                     log.warning("Ошибка переиндексации RAG для #%s: %s", edit_id, rex)
                 await session.commit()
@@ -272,6 +277,12 @@ async def janitor_loop(stop: asyncio.Event) -> None:
 async def main() -> None:
     # настраиваем git identity для коммитов воркера
     settings = get_settings()
+    # bind-mount (dev) принадлежит хостовому uid → git считает repo «dubious»;
+    # разрешаем его явно (в проде с named-volume это no-op).
+    subprocess.run(
+        ["git", "config", "--global", "--add", "safe.directory", settings.repo_path],
+        check=False, capture_output=True,
+    )
     try:
         subprocess.run(
             ["git", "-C", settings.repo_path, "config", "user.name", settings.git_user_name],

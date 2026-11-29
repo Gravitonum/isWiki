@@ -5,8 +5,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       git build-essential curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY pyproject.toml ./
-RUN pip install --no-cache-dir -e ".[dev]"
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir pytest pytest-asyncio
 COPY app ./app
 RUN useradd -m -u 10001 worker && chown -R worker:worker /app
 USER worker

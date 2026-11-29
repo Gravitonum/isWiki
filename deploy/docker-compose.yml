@@ -51,6 +51,7 @@ services:
       - SITE_PATH=/site
       - PREVIEW_ROOT=/previews
       - STORAGE_PATH=/storage
+      - REDIS_URL=redis://redis:6379/0
     volumes:
       - repo:/repo:ro                       # API только читает git; пишет worker
       - storage:/storage                   # загрузки/аватары (опц.)

@@ -66,19 +66,21 @@ def verify_preview_token(token: str) -> dict | None:
 
 
 # ---------- session cookie ----------
-def make_session_token(user_id: int, ttl_seconds: int = 60 * 60 * 24 * 7) -> str:
+def make_session_token(user_id: int, token_version: int = 0,
+                       ttl_seconds: int = 60 * 60 * 24 * 7) -> str:
     s = get_settings()
     now = int(time.time())
-    payload = {"sub": str(user_id), "iat": now, "exp": now + ttl_seconds,
-               "jti": secrets.token_urlsafe(8)}
+    payload = {"sub": str(user_id), "tv": token_version, "iat": now,
+               "exp": now + ttl_seconds, "jti": secrets.token_urlsafe(8)}
     return jwt.encode(payload, s.session_secret, algorithm="HS256")
 
 
-def verify_session_token(token: str) -> int | None:
+def verify_session_token(token: str) -> tuple[int, int] | None:
+    """Возвращает (user_id, token_version) или None."""
     s = get_settings()
     try:
         data = jwt.decode(token, s.session_secret, algorithms=["HS256"])
-        return int(data["sub"])
+        return int(data["sub"]), int(data.get("tv", 0))
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
 
@@ -113,18 +115,20 @@ def constant_time_compare(a: str, b: str) -> bool:
 
 
 # ---------- password-reset token ----------
-def make_password_reset_token(email_h: str, ttl_seconds: int = 3600) -> str:
+def make_password_reset_token(email_h: str, token_version: int = 0,
+                              ttl_seconds: int = 3600) -> str:
     s = get_settings()
     now = int(time.time())
-    payload = {"sub": email_h, "iat": now, "exp": now + ttl_seconds,
-               "jti": secrets.token_urlsafe(8)}
+    payload = {"sub": email_h, "tv": token_version, "iat": now,
+               "exp": now + ttl_seconds, "jti": secrets.token_urlsafe(8)}
     return jwt.encode(payload, s.server_secret, algorithm="HS256")
 
 
-def verify_password_reset_token(token: str) -> str | None:
+def verify_password_reset_token(token: str) -> tuple[str, int] | None:
+    """Возвращает (email_hash, token_version) или None."""
     s = get_settings()
     try:
         data = jwt.decode(token, s.server_secret, algorithms=["HS256"])
-        return data.get("sub")
-    except jwt.PyJWTError:
+        return data["sub"], int(data.get("tv", 0))
+    except (jwt.PyJWTError, KeyError, ValueError):
         return None

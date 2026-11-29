@@ -103,6 +103,8 @@ async def ban_user(session: AsyncSession, *, target_user_id: int, moderator,
         reason=body.reason, until_at=until_at,
     ))
     target.status = "banned"
+    # инвалидируем активные сессии забаненного
+    target.token_version = (target.token_version or 0) + 1
 
     # авто-reject всех pending правок забаненного
     await session.execute(

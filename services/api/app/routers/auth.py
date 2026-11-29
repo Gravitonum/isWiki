@@ -30,7 +30,7 @@ async def register(body: RegisterIn,
                    response: Response,
                    session: AsyncSession = Depends(get_session)):
     data = await auth_service.register(session, body)
-    token = make_session_token(data["id"])
+    token = make_session_token(data["id"], data["token_version"])
     set_session_cookie(response, token)
     response.set_cookie(CSRF_COOKIE, new_csrf_token(), httponly=False,
                         secure=True, samesite="lax", path="/")
@@ -45,7 +45,7 @@ async def login(body: LoginIn,
     if data is None:
         # обезличенная ошибка (см. §5.1 db-api)
         raise problem(401, "Unauthorized", "invalid credentials")
-    token = make_session_token(data["id"])
+    token = make_session_token(data["id"], data["token_version"])
     set_session_cookie(response, token)
     response.set_cookie(CSRF_COOKIE, new_csrf_token(), httponly=False,
                         secure=True, samesite="lax", path="/")
@@ -66,6 +66,7 @@ async def me(user: CurrentUser = Depends(get_current_user)):
         "trust_level": user.trust_level,
         "roles": sorted(user.roles),
         "status": user.status,
+        "token_version": user.token_version,
     }
 
 
@@ -73,9 +74,13 @@ async def me(user: CurrentUser = Depends(get_current_user)):
 async def password_reset_request(body: PasswordResetRequestIn,
                                   session: AsyncSession = Depends(get_session)):
     from ..security import email_hash
+    from ..repositories import users as repo
     eh = email_hash(body.email)
-    # всегда 202 — антиэнумерация
-    token = make_password_reset_token(eh)
+    # токен привязан к token_version: после сброса/смены пароля старый токен
+    # становится невалидным (одноразовость).
+    user = await repo.get_by_email_hash(session, eh)
+    tv = user.token_version if (user and user.status != "deleted") else 0
+    token = make_password_reset_token(eh, tv)
     # TODO: отправить письмо через SMTP (не логируя адрес)
     return {"message": "if the email is registered, a reset link has been sent"}
 
@@ -83,13 +88,19 @@ async def password_reset_request(body: PasswordResetRequestIn,
 @router.post("/password-reset/confirm")
 async def password_reset_confirm(body: PasswordResetConfirmIn,
                                   session: AsyncSession = Depends(get_session)):
-    eh = verify_password_reset_token(body.token)
-    if eh is None:
+    verified = verify_password_reset_token(body.token)
+    if verified is None:
         raise problem(400, "Bad Request", "invalid or expired token")
+    eh, token_version = verified
     user = await repo.get_by_email_hash(session, eh)
     if user is None or user.status == "deleted":
         raise problem(400, "Bad Request", "invalid or expired token")
+    # токен одноразовый: если версия сессии изменилась — ссылка уже использована
+    if user.token_version != token_version:
+        raise problem(400, "Bad Request", "invalid or expired token")
     user.password_hash = hash_password(body.new_password)
+    # инвалидируем все ранее выданные сессии
+    user.token_version = (user.token_version or 0) + 1
     await session.commit()
     return {"message": "password updated"}
 
@@ -118,7 +129,8 @@ async def delete_me(response: Response,
         update(User)
         .where(User.id == user.id)
         .values(status="deleted", deleted_at=func.now(),
-                email_hash="", password_hash="")
+                email_hash="", password_hash="",
+                token_version=User.token_version + 1)
     )
     # pending-правки → withdrawn
     await session.execute(

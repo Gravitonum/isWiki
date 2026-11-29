@@ -1,0 +1,13 @@
+# Pinned runtime dependencies for isWiki worker (Python 3.12).
+# Upgrade deliberately; CI runs `pip-audit --strict` against this file.
+alembic==1.20.1
+asyncpg==0.32.0
+httpx==0.29.0
+mkdocs==1.6.1
+mkdocs-material==9.7.7
+pgvector==0.5.1
+pydantic==2.14.4
+pydantic-settings==2.16.3
+pymdown-extensions==11.0.1
+PyJWT[crypto]==2.15.1
+SQLAlchemy[asyncio]==2.1.9

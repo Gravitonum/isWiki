@@ -41,6 +41,10 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(Text, nullable=False, default="active")
     trust_level: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    # инвалидация сессий: инкремент при смене пароля/бане/удалении
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -104,6 +108,10 @@ class Page(Base):
     last_edited_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     last_edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     content_hash: Mapped[str | None] = mapped_column(Text)
+    # черновик новой страницы: не виден публично до одобрения модератором
+    is_draft: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
 
     chunks: Mapped[list["PageChunk"]] = relationship(
         back_populates="page", cascade="all, delete-orphan", lazy="selectin"

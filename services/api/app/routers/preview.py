@@ -15,7 +15,7 @@ async def verify(request: Request):
 
     Ожидает:
       - заголовок Authorization: Bearer <jwt>  ИЛИ  cookie preview_token
-      - либо query-параметр ?token=...
+      (query-параметр ?token= больше не принимается — токен утекал в логи/referrer)
 
     Возвращает:
       200 + X-Preview-Jti  — токен валиден, можно отдавать /srv/previews/<jti>/
@@ -28,9 +28,6 @@ async def verify(request: Request):
         auth = request.headers.get("authorization", "")
         if auth.lower().startswith("bearer "):
             token = auth[7:].strip()
-    # 3. query (для прямых ссылок)
-    if not token:
-        token = request.query_params.get("token")
 
     if not token:
         return JSONResponse(status_code=401, content={"detail": "no token"})

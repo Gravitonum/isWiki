@@ -7,16 +7,18 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from slowapi.errors import RateLimitExceeded
 from slowapi import _rate_limit_exceeded_handler
 
-from .config import get_settings
+from .config import get_settings, validate_security_config
 from .db import SessionFactory, dispose_engine
 from .deps import limiter
 from .errors import register_error_handlers, problem
 from .routers import auth, pages, edits, moderation, preview, admin, chat
-from .security import verify_session_token
+from .security import (
+    CSRF_COOKIE, CSRF_HEADER, constant_time_compare, verify_session_token,
+)
 
 settings = get_settings()
 logging.basicConfig(level=settings.log_level.upper())
@@ -31,11 +33,12 @@ async def _try_current_user(request: Request):
     token = request.cookies.get("session")
     if not token:
         return None
-    user_id = verify_session_token(token)
-    if user_id is None:
+    verified = verify_session_token(token)
+    if verified is None:
         return None
+    user_id, token_version = verified
     async with SessionFactory() as session:
-        return await _load_user(user_id, session)
+        return await _load_user(user_id, token_version, session)
 
 
 async def ui_auth():
@@ -58,6 +61,8 @@ async def ui_edit(request: Request, slug_path: str):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # fail-fast на пустых/дефолтных секретах (см. config.validate_security_config)
+    validate_security_config(get_settings())
     log.info("starting isWiki API")
     # прогрев пула БД
     yield
@@ -65,20 +70,56 @@ async def lifespan(app: FastAPI):
     log.info("stopped isWiki API")
 
 
+# Эндпоинты, которые не требуют CSRF-токена: анонимные (chat) или те, что
+# только устанавливают сессию/сбрасывают пароль (до появления сессии).
+_CSRF_EXEMPT_PATHS = frozenset({
+    "/api/v1/auth/login",
+    "/api/v1/auth/register",
+    "/api/v1/auth/logout",
+    "/api/v1/auth/password-reset/request",
+    "/api/v1/auth/password-reset/confirm",
+    "/api/v1/chat/completions",
+})
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="isWiki API",
         version="0.1.0",
         lifespan=lifespan,
-        docs_url="/api/docs",
+        docs_url="/api/docs" if settings.docs_enabled else None,
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url="/api/openapi.json" if settings.docs_enabled else None,
     )
 
     # UI-роуты (с серверной проверкой сессии)
     app.add_api_route("/ui/auth.html", ui_auth, methods=["GET"], include_in_schema=False)
     app.add_api_route("/ui/moderation.html", ui_moderation, methods=["GET"], include_in_schema=False)
     app.add_api_route("/ui/edit/{slug_path:path}", ui_edit, methods=["GET"], include_in_schema=False)
+
+    # CSRF: double-submit токен для аутентифицированных небезопасных запросов.
+    # Проверяем только когда есть сессия — анонимные флоу (chat, reset) не ломаем.
+    @app.middleware("http")
+    async def csrf_guard(request: Request, call_next):
+        if request.method in {"POST", "PUT", "PATCH", "DELETE"} \
+                and request.url.path.startswith("/api/v1") \
+                and request.cookies.get("session") \
+                and request.url.path not in _CSRF_EXEMPT_PATHS:
+            cookie = request.cookies.get(CSRF_COOKIE, "")
+            header = request.headers.get(CSRF_HEADER, "")
+            if not cookie or not header or not constant_time_compare(cookie, header):
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "type": "https://iswiki.example/errors/csrf",
+                        "title": "Forbidden",
+                        "status": 403,
+                        "detail": "missing or invalid CSRF token",
+                        "instance": str(request.url),
+                    },
+                    headers={"Cache-Control": "no-store"},
+                )
+        return await call_next(request)
 
     # CORS — только с основного домена
     app.add_middleware(

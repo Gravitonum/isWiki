@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import get_settings
 from ..db import get_session
-from ..deps import limiter
+from ..deps import CurrentUser, get_current_user, limiter
 from ..models import PageChunk
 from ..rag import RagService
 from ..schemas.chat import ChatHealthResponse, ChatRequest, ChatResponse, ContextSource
@@ -29,9 +29,14 @@ rag_service = RagService(settings)
 async def chat_completions(
     request: Request,
     body: ChatRequest,
+    user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """Потоковый эндпоинт генерации ответов ИИ-советника с цитированием базы знаний."""
+    """Потоковый эндпоинт генерации ответов ИИ-советника с цитированием базы знаний.
+
+    Требует аутентификации: анонимный доступ к платной LLM — это вектор
+    финансового/ресурсного abuse (см. threat model TM-006).
+    """
     if not settings.rag_enabled:
         raise HTTPException(status_code=503, detail="RAG подсистема отключена администратором")
 

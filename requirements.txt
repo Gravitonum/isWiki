@@ -1,4 +1,4 @@
 # Зависимости сборки вики.
 # Установка:  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 mkdocs==1.6.1
-mkdocs-material==9.5.44
+mkdocs-material==9.7.7

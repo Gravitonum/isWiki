@@ -37,6 +37,7 @@ class UserOut(BaseModel):
     trust_level: int
     roles: list[str]
     status: str
+    token_version: int = 0
 
 
 class PasswordResetRequestIn(BaseModel):

@@ -105,3 +105,24 @@ async def audit(action: str | None = Query(default=None),
             } for r in rows
         ]
     }
+
+
+@router.get("/audit/verify")
+async def audit_verify(_admin: CurrentUser = AdminDep,
+                       session: AsyncSession = Depends(get_session)):
+    """Проверяет tamper-evident цепочку audit_log и moderator_actions.
+
+    Возвращает {ok, rows, broken_at?, legacy_unverifiable} по каждой таблице.
+    ok=false означает, что запись была изменена, удалена или переставлена.
+    """
+    import json
+    from sqlalchemy import text
+
+    result = {}
+    for table in ("audit_log", "moderator_actions"):
+        raw = (await session.execute(
+            text("SELECT iswiki_verify_audit_chain(:t::regclass)::text"),
+            {"t": table},
+        )).scalar_one()
+        result[table] = json.loads(raw) if isinstance(raw, str) else raw
+    return result
