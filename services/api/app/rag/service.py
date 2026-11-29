@@ -49,6 +49,9 @@ class RagService:
         use_dense = self.embedding_client.semantic_available
         if use_dense:
             query_vector = await self.embedding_client.get_embedding(query)
+            # ключ есть, но embeddings- API недоступен → псевдо-векторы, dense отключаем
+            if self.embedding_client.last_was_fallback:
+                use_dense = False
         else:
             query_vector = [0.0] * self.settings.embedding_dimensions
         chunks = await hybrid_retrieve(

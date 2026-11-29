@@ -130,7 +130,14 @@ class LlmClient:
                     if resp.status_code != 200:
                         err_text = await resp.aread()
                         log.error("LLM API error [%s]: %s", resp.status_code, err_text.decode("utf-8", "ignore")[:300])
-                        async for delta in self._fallback_summary(messages, context_chunks):
+                        reason = f"ошибка LLM API ({resp.status_code})"
+                        try:
+                            msg = json.loads(err_text).get("error", {}).get("message")
+                            if msg:
+                                reason = f"LLM API {resp.status_code}: {msg[:140]}"
+                        except Exception:
+                            pass
+                        async for delta in self._fallback_summary(messages, context_chunks, reason=reason):
                             yield delta
                         return
 
@@ -155,13 +162,14 @@ class LlmClient:
 
         except Exception as exc:
             log.exception("Исключение при обращении к LLM: %s", exc)
-            async for delta in self._fallback_summary(messages, context_chunks):
+            async for delta in self._fallback_summary(messages, context_chunks, reason="LLM недоступен"):
                 yield delta
 
     async def _fallback_summary(
         self,
         messages: list[dict],
         context_chunks: Sequence[RetrievedChunk],
+        reason: str | None = None,
     ) -> AsyncIterator[str]:
         """Информативная сводка по найденным статьям при отсутствии подключения к платной LLM."""
         if not context_chunks:
@@ -187,4 +195,7 @@ class LlmClient:
             if preview_text:
                 yield f"{rewrite_md_links(preview_text, c.page_slug)}\n\n"
 
-        yield "---\n*Примечание: подключите `LLM_API_KEY` в конфигурации для включения генеративного синтеза ответов.*"
+        if reason:
+            yield f"---\n*Примечание: {reason}. Показана сводка по найденным статьям; для генеративного синтеза ответа нужно рабочее подключение к LLM.*"
+        else:
+            yield "---\n*Примечание: подключите `LLM_API_KEY` в конфигурации для включения генеративного синтеза ответов.*"

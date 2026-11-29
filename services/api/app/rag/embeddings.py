@@ -47,6 +47,7 @@ class EmbeddingClient:
         self.model = model
         self.dimensions = dimensions
         self.timeout = timeout
+        self._last_fallback = True
 
     @property
     def semantic_available(self) -> bool:
@@ -58,6 +59,12 @@ class EmbeddingClient:
         is_local = "localhost" in self.base_url or "127.0.0.1" in self.base_url or "ollama" in self.base_url
         return bool(self.api_key) or is_local
 
+    @property
+    def last_was_fallback(self) -> bool:
+        """True, если последний вызов get_embeddings вернул псевдо-эмбеддинги
+        (ключ есть, но API недоступен/не поддерживает embeddings)."""
+        return self._last_fallback
+
     async def get_embeddings(self, texts: Sequence[str]) -> list[list[float]]:
         if not texts:
             return []
@@ -66,6 +73,7 @@ class EmbeddingClient:
         is_local = "localhost" in self.base_url or "127.0.0.1" in self.base_url or "ollama" in self.base_url
         if not self.api_key and not is_local:
             log.warning("LLM/Embedding API key не задан. Используется fallback pseudo-embedding.")
+            self._last_fallback = True
             return [_pseudo_embedding(t, self.dimensions) for t in texts]
 
         url = f"{self.base_url}/embeddings"
@@ -77,6 +85,7 @@ class EmbeddingClient:
 
         results: list[list[float]] = []
         batch_size = 64
+        self._last_fallback = False
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             for i in range(0, len(texts), batch_size):
@@ -98,6 +107,7 @@ class EmbeddingClient:
                             resp.text[:300],
                         )
                         # fallback
+                        self._last_fallback = True
                         results.extend([_pseudo_embedding(t, self.dimensions) for t in batch])
                         continue
 
@@ -115,6 +125,7 @@ class EmbeddingClient:
 
                 except Exception as exc:
                     log.exception("Исключение при запросе к Embedding API: %s", exc)
+                    self._last_fallback = True
                     results.extend([_pseudo_embedding(t, self.dimensions) for t in batch])
 
         return results

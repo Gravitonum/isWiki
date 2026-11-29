@@ -32,3 +32,5 @@ deploy/.env.local
 # Docker volumes
 .docker/
 deploy/.env.dev
+deploy/.env.dev
+deploy/.env.dev
