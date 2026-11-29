@@ -44,8 +44,16 @@ class RagService:
         top_k: int | None = None,
     ) -> list[RetrievedChunk]:
         k = top_k or self.settings.rag_top_k
-        query_vector = await self.embedding_client.get_embedding(query)
-        chunks = await hybrid_retrieve(session, query, query_vector, top_k=k)
+        # Векторная ветка имеет смысл только при семантичных эмбеддингах;
+        # иначе (offline, без ключа) опираемся на полнотекстовый поиск.
+        use_dense = self.embedding_client.semantic_available
+        if use_dense:
+            query_vector = await self.embedding_client.get_embedding(query)
+        else:
+            query_vector = [0.0] * self.settings.embedding_dimensions
+        chunks = await hybrid_retrieve(
+            session, query, query_vector, top_k=k, use_dense=use_dense
+        )
         return chunks
 
     async def stream_answer(

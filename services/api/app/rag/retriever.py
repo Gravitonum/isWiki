@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -9,6 +10,45 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = logging.getLogger("iswiki.rag.retriever")
+
+# Стоп-слова (частотные служебные слова), не несущие смысла для поиска.
+# Оставшиеся значимые слова объединяются в OR-запрос (см. build_fts_query).
+_STOPWORDS = frozenset(
+    """
+    если я в во не что он на с со как а то все она так его но да ты к у же
+    вы за бы по только ее мне было вот от меня еще нет о из ему теперь когда
+    даже ну вдруг ли уже или ни быть был него до вас опять уж вам ведь там
+    потом себя ничего ей может они тут где есть надо ней для мы тебя их чем
+    была сам чтоб без будто чего раз тоже себе под будет ж тогда кто этот того
+    потому этого какой совсем ним здесь этом один почти мой тем чтобы нее сейчас
+    были куда зачем всех никогда можно при наконец два об другой хоть после над
+    больше тот через эти нас про всего них какая много разве три эту моя впрочем
+    хорошо свою этой перед иногда лучше чуть том нельзя такой им более всегда
+    конечно всю между веке века век году получить сделать делать нужно надо также
+    """.split()
+)
+
+_WORD_RE = re.compile(r"[а-яё]+", re.IGNORECASE)
+
+
+def build_query_terms(query: str) -> list[str]:
+    """Возвращает значимые слова запроса (длиной ≥ 3, не стоп-слова), без повторов."""
+    tokens = []
+    for w in _WORD_RE.findall(query.lower()):
+        if len(w) >= 3 and w not in _STOPWORDS:
+            tokens.append(w)
+    seen = set()
+    return [t for t in tokens if not (t in seen or seen.add(t))]
+
+
+def build_fts_query(query: str) -> str:
+    """OR-запрос tsquery из значимых слов.
+
+    `plainto_tsquery` объединяет слова через AND, поэтому длинный запрос
+    («Если я в 14 веке, как мне получить алкоголь …») не находит ничего.
+    Объединяем значимые слова через OR.
+    """
+    return " | ".join(build_query_terms(query))
 
 
 @dataclass
@@ -30,15 +70,80 @@ async def hybrid_retrieve(
     top_k: int = 5,
     dense_weight: float = 1.0,
     sparse_weight: float = 1.0,
+    use_dense: bool = True,
 ) -> list[RetrievedChunk]:
-    """Выполняет гибридный поиск (векторный + полнотекстовый) со слиянием через Reciprocal Rank Fusion (RRF)."""
+    """Выполняет гибридный поиск (векторный + полнотекстовый) со слиянием через Reciprocal Rank Fusion (RRF).
+
+    `use_dense=False` отключает векторную ветку (её эмбеддинги несемантичны,
+    если API-ключ не задан) — остаётся полнотекстовый поиск по значимым словам.
+    """
     # 1. Dense (vector cosine similarity)
-    # 2. Sparse (tsvector match)
+    # 2. Sparse (IDF-взвешенный полнотекстовый поиск по значимым словам)
     # Преобразуем вектор в строковый вид для pgvector: '[0.1, 0.2, ...]'
     vector_literal = "[" + ",".join(f"{x:.6f}" for x in query_vector) + "]"
+    terms = build_query_terms(query)
 
     sql = text("""
-        WITH dense_search AS (
+        WITH terms AS (
+            SELECT unnest(CAST(:terms AS text[])) AS term
+        ),
+        n_docs AS (
+            SELECT count(*) AS n FROM page_chunks
+        ),
+        term_df AS (
+            SELECT t.term, count(DISTINCT c.id)::float AS df
+            FROM terms t
+            JOIN page_chunks c
+              ON to_tsvector('russian', c.content) @@ to_tsquery('russian', t.term)
+            GROUP BY t.term
+        ),
+        sparse_scored AS (
+            SELECT
+                c.id AS chunk_id,
+                c.page_id,
+                sum(ln(1.0 + (SELECT n FROM n_docs) / term_df.df)) AS base
+            FROM page_chunks c
+            JOIN terms t
+              ON to_tsvector('russian', c.content) @@ to_tsquery('russian', t.term)
+            JOIN term_df ON term_df.term = t.term
+            GROUP BY c.id, c.page_id
+        ),
+        title_bonus AS (
+            SELECT c.id AS chunk_id, count(*)::float * 4.0 AS bonus
+            FROM page_chunks c
+            JOIN pages p ON p.id = c.page_id
+            JOIN terms t
+              ON (p.slug ILIKE '%' || t.term || '%' OR p.title ILIKE '%' || t.term || '%')
+            GROUP BY c.id
+        ),
+        scored AS (
+            SELECT s.chunk_id, s.page_id, s.base + COALESCE(tb.bonus, 0.0) AS score
+            FROM sparse_scored s
+            LEFT JOIN title_bonus tb ON tb.chunk_id = s.chunk_id
+        ),
+        per_page AS (
+            SELECT chunk_id, page_id, score,
+                ROW_NUMBER() OVER (PARTITION BY page_id ORDER BY score DESC) AS rn
+            FROM scored
+        ),
+        sparse_search AS (
+            SELECT
+                c.id AS chunk_id,
+                c.page_id,
+                p.title AS page_title,
+                p.slug AS page_slug,
+                c.heading_path,
+                c.section_name,
+                c.content,
+                ROW_NUMBER() OVER (ORDER BY pp.score DESC) AS rank
+            FROM per_page pp
+            JOIN page_chunks c ON c.id = pp.chunk_id
+            JOIN pages p ON p.id = c.page_id
+            WHERE pp.rn <= 2
+            ORDER BY pp.score DESC
+            LIMIT 20
+        ),
+        dense_search AS (
             SELECT
                 c.id AS chunk_id,
                 c.page_id,
@@ -50,23 +155,7 @@ async def hybrid_retrieve(
                 ROW_NUMBER() OVER (ORDER BY c.embedding <=> CAST(:vector_literal AS vector)) AS rank
             FROM page_chunks c
             JOIN pages p ON p.id = c.page_id
-            LIMIT 20
-        ),
-        sparse_search AS (
-            SELECT
-                c.id AS chunk_id,
-                c.page_id,
-                p.title AS page_title,
-                p.slug AS page_slug,
-                c.heading_path,
-                c.section_name,
-                c.content,
-                ROW_NUMBER() OVER (
-                    ORDER BY ts_rank_cd(to_tsvector('russian', c.content), plainto_tsquery('russian', :query)) DESC
-                ) AS rank
-            FROM page_chunks c
-            JOIN pages p ON p.id = c.page_id
-            WHERE to_tsvector('russian', c.content) @@ plainto_tsquery('russian', :query)
+            WHERE :use_dense
             LIMIT 20
         ),
         combined AS (
@@ -104,7 +193,8 @@ async def hybrid_retrieve(
             sql,
             {
                 "vector_literal": vector_literal,
-                "query": query,
+                "terms": terms,
+                "use_dense": use_dense,
                 "top_k": top_k,
                 "dense_weight": dense_weight,
                 "sparse_weight": sparse_weight,

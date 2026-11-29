@@ -48,6 +48,16 @@ class EmbeddingClient:
         self.dimensions = dimensions
         self.timeout = timeout
 
+    @property
+    def semantic_available(self) -> bool:
+        """True, если эмбеддинги семантичны (задан ключ или локальный сервер).
+
+        Иначе используется fallback-псевдоэмбеддинг (хеш слов), который не даёт
+        осмысленного векторного поиска — такую ветку ретривер отключает.
+        """
+        is_local = "localhost" in self.base_url or "127.0.0.1" in self.base_url or "ollama" in self.base_url
+        return bool(self.api_key) or is_local
+
     async def get_embeddings(self, texts: Sequence[str]) -> list[list[float]]:
         if not texts:
             return []
