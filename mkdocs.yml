@@ -72,13 +72,17 @@ markdown_extensions:
       emoji_generator: !!python/name:material.extensions.emoji.to_svg
 
 extra_css:
+  - assets/vendor/leaflet/leaflet.css
   - css/extra.css
   - css/rag-chat.css
 
 extra_javascript:
+  - assets/vendor/leaflet/leaflet.js
   - js/extra.js
   - js/floating-edit-btn.js
   - js/rag-chat.js
+  - js/resources-data.js
+  - js/resources-map.js
 
 extra:
   social:
@@ -367,6 +371,7 @@ nav:
       - Обзор мира: мир/index.md
       - Уровень технологий: мир/уровень-технологий.md
       - Ресурсы: мир/ресурсы.md
+      - Карта ресурсов: мир/карта-ресурсов.md
   - Справка:
       - Обзор: справка/index.md
       - В разработке: в-разработке.md
